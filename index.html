@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Dash EcoSD (snapshot)</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js" integrity="sha384-iU8HYtnGQ8Cy4zl7gbNMOhsDTTKX02BTXptVP/vqAWIaTfM7isw76iyZCsjL2eVi" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/gridjs@5.0.2/dist/gridjs.umd.js" integrity="sha384-/XXDzxe4FsGiAe50i/u9pY/Vy/uX654MHB1xoc1BJNnH1WXHhqHga9g3q5tF4gj7" crossorigin="anonymous"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/gridjs@5.0.2/dist/theme/mermaid.min.css" integrity="sha384-jZvDSsmGB9oGGT/4l9bHXGoAv1OxvG/cFmSo0dZaSqmBgvQTKDBFAMftlXTmMbNW" crossorigin="anonymous">
+<style>
+  :root {
+    color-scheme: dark;
+    --ops: #60a5fa;
+    --ops-bg: rgba(96, 165, 250, 0.16);
+    --tech: #4ade80;
+    --tech-bg: rgba(74, 222, 128, 0.16);
+    --otros: #fbbf24;
+    --otros-bg: rgba(251, 191, 36, 0.16);
+    --ink: #e5e7eb;
+    --muted: #9ca3af;
+    --border: #30363d;
+    --card-bg: #161b22;
+    --page-bg: #0d1117;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: Arial, "Helvetica Neue", Helvetica, sans-serif;
+    background: var(--page-bg);
+    color: var(--ink);
+    padding: 20px 24px 40px;
+  }
+  h1 { font-size: 20px; margin: 0 0 2px; }
+  .subtitle { color: var(--muted); font-size: 13px; margin: 0 0 18px; }
+  .legend-teams { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 20px; font-size: 12.5px; color: var(--muted); }
+  .legend-teams span.dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; vertical-align:middle; }
+  .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 22px; }
+  @media (max-width: 900px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+  .kpi {
+    background: var(--card-bg); border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px 16px; position: relative; overflow: hidden;
+  }
+  .kpi .label { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; margin-bottom: 6px; }
+  .kpi .value { font-size: 24px; font-weight: 700; }
+  .kpi .sub { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+  .kpi.ops { border-top: 3px solid var(--ops); }
+  .kpi.tech { border-top: 3px solid var(--tech); }
+  .kpi.otros { border-top: 3px solid var(--otros); }
+  .grid-2 { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; margin-bottom: 16px; }
+  @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--card-bg); border: 1px solid var(--border); border-radius: 10px;
+    padding: 16px 18px;
+  }
+  .card h2 { font-size: 14px; margin: 0 0 12px; }
+  .chart-wrap { position: relative; height: 280px; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+  .tab-btn {
+    border: 1px solid var(--border); background: var(--card-bg); border-radius: 20px; padding: 5px 14px;
+    font-size: 12.5px; cursor: pointer; color: var(--ink);
+  }
+  .tab-btn.active { background: var(--ink); color: var(--page-bg); border-color: var(--ink); }
+  #status-msg { font-size: 13px; color: var(--muted); padding: 30px 0; text-align: center; }
+  .footer-note { font-size: 11.5px; color: var(--muted); margin-top: 18px; line-height: 1.6; }
+  table.gridjs-table { font-size: 12.5px !important; font-family: Arial, sans-serif !important; }
+  .gridjs-search-input { font-size: 12.5px; }
+  .badge { display:inline-block; padding:1px 8px; border-radius: 10px; font-size: 11px; font-weight:600; }
+  .badge.ops { background: var(--ops-bg); color: var(--ops); }
+  .badge.tech { background: var(--tech-bg); color: var(--tech); }
+  .badge.otros { background: var(--otros-bg); color: var(--otros); }
+  .filter-row { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+  .filter-row label { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+  #month-filter {
+    font-family: Arial, sans-serif; font-size: 13px; padding: 6px 10px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--card-bg); color: var(--ink); cursor: pointer;
+  }
+
+  /* --- Grid.js dark theme overrides (base theme is light by default) --- */
+  .gridjs-wrapper { background: var(--card-bg) !important; border-color: var(--border) !important; box-shadow: none !important; }
+  .gridjs-container { color: var(--ink) !important; }
+  table.gridjs-table { background: var(--card-bg) !important; }
+  th.gridjs-th {
+    background: #1c2128 !important; color: var(--ink) !important; border-color: var(--border) !important;
+  }
+  th.gridjs-th-fixed { background: #1c2128 !important; }
+  td.gridjs-td { background: var(--card-bg) !important; color: var(--ink) !important; border-color: var(--border) !important; }
+  tr.gridjs-tr:hover td.gridjs-td { background: #1c2128 !important; }
+  .gridjs-footer { background: var(--card-bg) !important; border-color: var(--border) !important; }
+  .gridjs-pagination { color: var(--ink) !important; }
+  .gridjs-pagination button {
+    background: var(--card-bg) !important; color: var(--ink) !important; border-color: var(--border) !important;
+  }
+  .gridjs-pagination button:hover:not([disabled]) { background: #1c2128 !important; }
+  .gridjs-pagination button[disabled] { color: var(--muted) !important; }
+  .gridjs-search-input {
+    background: var(--page-bg) !important; color: var(--ink) !important; border-color: var(--border) !important;
+  }
+  .gridjs-sort { opacity: 0.6; }
+  .comp-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+  .comp-kpi .label { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; margin-bottom: 6px; }
+  .comp-kpi .values { display: flex; align-items: baseline; gap: 6px; }
+  .comp-kpi .value { font-size: 22px; font-weight: 700; }
+  .comp-kpi .prev { font-size: 12px; color: var(--muted); }
+  .comp-kpi .delta { font-size: 12px; font-weight: 600; margin-top: 4px; }
+  .comp-kpi .delta.up-bad { color: #dc2626; }
+  .comp-kpi .delta.up-good { color: #16a34a; }
+  .comp-kpi .delta.down-bad { color: #dc2626; }
+  .comp-kpi .delta.down-good { color: #16a34a; }
+  .comp-kpi .delta.flat { color: var(--muted); }
+</style>
+</head>
+<body>
+
+<h1>Dash EcoSD</h1>
+<p class="subtitle" id="subtitle">Cargando datos…</p>
+<div class="legend-teams">
+  <span><span class="dot" style="background:var(--ops)"></span>Ops Support — Orumi, Christian Hernandez, Mascorro</span>
+  <span><span class="dot" style="background:var(--tech)"></span>Tech Support — Izcoatl, Cecilia</span>
+  <span><span class="dot" style="background:var(--otros)"></span>Otros — resto de agentes</span>
+</div>
+
+<div class="filter-row" id="filter-row" style="display:none;">
+  <label for="month-filter">Ver:</label>
+  <select id="month-filter"></select>
+</div>
+
+<div id="status-msg">Cargando dashboard…</div>
+
+<div id="dashboard" style="display:none;">
+
+  <div class="kpis" id="kpi-row"></div>
+
+  <div class="card" id="card-comparativa" style="margin-bottom:16px; display:none;">
+    <h2 id="title-comparativa">Comparativa vs mes anterior</h2>
+    <div class="comp-kpis" id="comp-kpi-row"></div>
+    <div class="chart-wrap" style="height:220px; margin-top:14px;"><canvas id="chart-comparativa"></canvas></div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <h2 id="title-volumen">Volumen de tickets por mes y equipo</h2>
+      <div class="chart-wrap"><canvas id="chart-volumen"></canvas></div>
+    </div>
+    <div class="card">
+      <h2 id="title-cancel">% Cancelado por equipo</h2>
+      <div class="chart-wrap"><canvas id="chart-cancel"></canvas></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:16px;">
+    <h2 id="title-agentes">Volumen por agente (por mes)</h2>
+    <div class="tabs" id="agent-tabs"></div>
+    <div class="chart-wrap"><canvas id="chart-agentes"></canvas></div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <h2 id="title-cancel-res">Tasa de Cancelación vs Resolución</h2>
+      <div class="chart-wrap"><canvas id="chart-cancel-res"></canvas></div>
+    </div>
+    <div class="card">
+      <h2 id="title-section">Desglose por Section Type</h2>
+      <div class="chart-wrap" style="height:340px;"><canvas id="chart-section"></canvas></div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <h2 id="title-canal">Desglose por Canal</h2>
+      <div class="chart-wrap"><canvas id="chart-canal"></canvas></div>
+    </div>
+    <div class="card">
+      <h2 id="title-cliente">Desglose por Tipo de Cliente</h2>
+      <div class="chart-wrap"><canvas id="chart-cliente"></canvas></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:16px;">
+    <h2 id="title-detailtype">Desglose por Detail Type</h2>
+    <div class="chart-wrap" style="height:360px;"><canvas id="chart-detailtype"></canvas></div>
+  </div>
+
+  <div class="card" style="margin-bottom:16px;">
+    <h2 id="title-carga">Carga y Desempeño por Agente</h2>
+    <div class="chart-wrap"><canvas id="chart-carga"></canvas></div>
+    <div id="grid-carga" style="margin-top:14px;"></div>
+  </div>
+
+  <div class="card" style="margin-bottom:16px;">
+    <h2 id="title-detalle">Detalle mensual por agente</h2>
+    <div id="grid-detalle"></div>
+  </div>
+
+  <div class="card">
+    <h2 id="title-sla">SLA — tiempo de resolución (apertura → cierre)</h2>
+    <div id="grid-sla"></div>
+    <div class="footer-note" style="margin-top:10px;">
+      Notion no expone vía API el valor calculado de sus columnas fórmula "SLA (h)" y "Cumple SLA" (limitación de la plataforma:
+      solo devuelve una referencia interna, no el resultado). Esta tabla es un proxy calculado directamente con las fechas reales
+      de apertura y cierre de cada ticket resuelto — no es el mismo cálculo que usa la fórmula nativa de Notion, pero refleja el
+      tiempo real de resolución. Umbrales de 24h/48h son de referencia, no un SLA contractual confirmado.
+    </div>
+  </div>
+
+  <div class="footer-note">
+    Fuente: base de Notion "SD - ECOSD Portal" (Ecosystem Portal). <strong>Versión estática</strong> — foto fija de los datos tomada el 27 de julio de 2026, no se actualiza automáticamente.
+    Agrupado por fecha de apertura del ticket. El mes en curso (marcado con *) es parcial (a la fecha de la foto).
+    Equipos definidos manualmente: Ops Support = Orumi, Christian Hernandez, Mascorro · Tech Support = Izcoatl, Cecilia · Otros = resto de agentes.
+  </div>
+
+</div>
+
+<script>
+// Tema oscuro para Chart.js: texto y líneas de cuadrícula visibles sobre fondo dark
+if (window.Chart) {
+  Chart.defaults.color = '#9ca3af';
+  Chart.defaults.borderColor = '#30363d';
+  Chart.defaults.plugins.legend.labels.color = '#e5e7eb';
+}
+
+const SNAPSHOT_DATE = '27 de julio de 2026';
+
+const TEAM_MAP = {
+  '79087206-caeb-419b-baa3-e301daf0969d': { name: 'Mascorro', team: 'Ops Support' },
+  '1acd872b-594c-8174-bae9-0002b9322cc2': { name: 'Orumi', team: 'Ops Support' },
+  'e278d98e-2787-4b98-91b1-6042b3f9c55c': { name: 'Christian Hernandez', team: 'Ops Support' },
+  '9cdd1f40-eb0c-452a-9ad9-deefcf1ee5c3': { name: 'Izcoatl', team: 'Tech Support' },
+  '506e9c2f-8fed-46aa-8cae-562ab52886dc': { name: 'Cecilia', team: 'Tech Support' },
+};
+const AGENT_ORDER = ['Orumi','Christian Hernandez','Mascorro','Izcoatl','Cecilia','Otros'];
+const TEAM_COLORS = { 'Ops Support': '#2563eb', 'Tech Support': '#16a34a', 'Otros': '#d97706' };
+const MES_LABELS = {1:'Ene',2:'Feb',3:'Mar',4:'Abr',5:'May',6:'Jun',7:'Jul',8:'Ago',9:'Sep',10:'Oct',11:'Nov',12:'Dic'};
+
+function mesLabel(mes) {
+  const [y, m] = mes.split('-');
+  return MES_LABELS[parseInt(m,10)] + ' ' + y;
+}
+
+// --- Datos incrustados (foto fija tomada el 27 de julio de 2026) ---
+const EMBEDDED_DATA = {"months": ["2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07"], "byTeamMonth": {"Otros": {"2025-12": 36, "2026-01": 40, "2026-02": 50, "2026-03": 61, "2026-04": 63, "2026-05": 48, "2026-06": 72, "2026-07": 53}, "Ops Support": {"2025-12": 318, "2026-01": 614, "2026-02": 696, "2026-03": 655, "2026-04": 552, "2026-05": 657, "2026-06": 750, "2026-07": 801}, "Tech Support": {"2025-12": 214, "2026-01": 338, "2026-02": 350, "2026-03": 371, "2026-04": 358, "2026-05": 365, "2026-06": 468, "2026-07": 412}}, "byAgentMonth": {"Otros": {"2025-12": 36, "2026-01": 40, "2026-02": 50, "2026-03": 61, "2026-04": 63, "2026-05": 48, "2026-06": 72, "2026-07": 53}, "Orumi": {"2025-12": 96, "2026-01": 260, "2026-02": 168, "2026-03": 210, "2026-04": 219, "2026-05": 254, "2026-06": 245, "2026-07": 316}, "Cecilia": {"2025-12": 90, "2026-01": 192, "2026-02": 170, "2026-03": 151, "2026-04": 187, "2026-05": 160, "2026-06": 304, "2026-07": 272}, "Mascorro": {"2025-12": 136, "2026-01": 223, "2026-02": 288, "2026-03": 264, "2026-04": 219, "2026-05": 200, "2026-06": 297, "2026-07": 419}, "Izcoatl": {"2025-12": 124, "2026-01": 146, "2026-02": 180, "2026-03": 220, "2026-04": 171, "2026-05": 205, "2026-06": 164, "2026-07": 140}, "Christian Hernandez": {"2025-12": 86, "2026-01": 131, "2026-02": 240, "2026-03": 181, "2026-04": 114, "2026-05": 203, "2026-06": 208, "2026-07": 66}}, "byTeamMonthStatus": {"Otros": {"2025-12": {"Cancel": 10, "Resolved": 21, "Work in progress": 5}, "2026-01": {"Cancel": 8, "Work in progress": 1, "Resolved": 31}, "2026-02": {"Work in progress": 8, "Resolved": 40, "Cancel": 2}, "2026-03": {"Work in progress": 7, "Resolved": 46, "Cancel": 8}, "2026-04": {"Work in progress": 4, "Resolved": 50, "Cancel": 9}, "2026-05": {"Cancel": 8, "Resolved": 34, "Work in progress": 6}, "2026-06": {"Cancel": 11, "Work in progress": 24, "Resolved": 37}, "2026-07": {"Cancel": 2, "Resolved": 8, "Work in progress": 43}}, "Ops Support": {"2025-12": {"Cancel": 106, "Resolved": 212}, "2026-01": {"Cancel": 195, "Resolved": 419}, "2026-02": {"Cancel": 171, "Resolved": 525}, "2026-03": {"Cancel": 171, "Resolved": 484}, "2026-04": {"Cancel": 124, "Resolved": 428}, "2026-05": {"Cancel": 148, "Resolved": 509}, "2026-06": {"Cancel": 229, "Resolved": 521}, "2026-07": {"Cancel": 242, "Resolved": 536, "Work in progress": 23}}, "Tech Support": {"2025-12": {"Cancel": 52, "Resolved": 162}, "2026-01": {"Cancel": 62, "Resolved": 276}, "2026-02": {"Cancel": 75, "Resolved": 275}, "2026-03": {"Cancel": 71, "Resolved": 300}, "2026-04": {"Cancel": 104, "Resolved": 254}, "2026-05": {"Cancel": 116, "Resolved": 249}, "2026-06": {"Cancel": 138, "Resolved": 330}, "2026-07": {"Cancel": 115, "Resolved": 282, "Work in progress": 15}}}, "detailRows": [{"mes": "2025-12", "equipo": "Otros", "agente": "Otros", "resolved": 21, "cancel": 10, "wip": 5, "total": 36}, {"mes": "2025-12", "equipo": "Ops Support", "agente": "Orumi", "resolved": 70, "cancel": 26, "wip": 0, "total": 96}, {"mes": "2025-12", "equipo": "Tech Support", "agente": "Cecilia", "resolved": 69, "cancel": 21, "wip": 0, "total": 90}, {"mes": "2025-12", "equipo": "Ops Support", "agente": "Mascorro", "resolved": 85, "cancel": 51, "wip": 0, "total": 136}, {"mes": "2025-12", "equipo": "Tech Support", "agente": "Izcoatl", "resolved": 93, "cancel": 31, "wip": 0, "total": 124}, {"mes": "2025-12", "equipo": "Ops Support", "agente": "Christian Hernandez", "resolved": 57, "cancel": 29, "wip": 0, "total": 86}, {"mes": "2026-01", "equipo": "Otros", "agente": "Otros", "resolved": 31, "cancel": 8, "wip": 1, "total": 40}, {"mes": "2026-01", "equipo": "Ops Support", "agente": "Orumi", "resolved": 180, "cancel": 80, "wip": 0, "total": 260}, {"mes": "2026-01", "equipo": "Tech Support", "agente": "Cecilia", "resolved": 155, "cancel": 37, "wip": 0, "total": 192}, {"mes": "2026-01", "equipo": "Ops Support", "agente": "Mascorro", "resolved": 143, "cancel": 80, "wip": 0, "total": 223}, {"mes": "2026-01", "equipo": "Tech Support", "agente": "Izcoatl", "resolved": 121, "cancel": 25, "wip": 0, "total": 146}, {"mes": "2026-01", "equipo": "Ops Support", "agente": "Christian Hernandez", "resolved": 96, "cancel": 35, "wip": 0, "total": 131}, {"mes": "2026-02", "equipo": "Otros", "agente": "Otros", "resolved": 40, "cancel": 2, "wip": 8, "total": 50}, {"mes": "2026-02", "equipo": "Ops Support", "agente": "Orumi", "resolved": 130, "cancel": 38, "wip": 0, "total": 168}, {"mes": "2026-02", "equipo": "Tech Support", "agente": "Cecilia", "resolved": 124, "cancel": 46, "wip": 0, "total": 170}, {"mes": "2026-02", "equipo": "Ops Support", "agente": "Mascorro", "resolved": 227, "cancel": 61, "wip": 0, "total": 288}, {"mes": "2026-02", "equipo": "Tech Support", "agente": "Izcoatl", "resolved": 151, "cancel": 29, "wip": 0, "total": 180}, {"mes": "2026-02", "equipo": "Ops Support", "agente": "Christian Hernandez", "resolved": 168, "cancel": 72, "wip": 0, "total": 240}, {"mes": "2026-03", "equipo": "Otros", "agente": "Otros", "resolved": 46, "cancel": 8, "wip": 7, "total": 61}, {"mes": "2026-03", "equipo": "Ops Support", "agente": "Orumi", "resolved": 185, "cancel": 25, "wip": 0, "total": 210}, {"mes": "2026-03", "equipo": "Tech Support", "agente": "Cecilia", "resolved": 112, "cancel": 39, "wip": 0, "total": 151}, {"mes": "2026-03", "equipo": "Ops Support", "agente": "Mascorro", "resolved": 187, "cancel": 77, "wip": 0, "total": 264}, {"mes": "2026-03", "equipo": "Tech Support", "agente": "Izcoatl", "resolved": 188, "cancel": 32, "wip": 0, "total": 220}, {"mes": "2026-03", "equipo": "Ops Support", "agente": "Christian Hernandez", "resolved": 112, "cancel": 69, "wip": 0, "total": 181}, {"mes": "2026-04", "equipo": "Otros", "agente": "Otros", "resolved": 50, "cancel": 9, "wip": 4, "total": 63}, {"mes": "2026-04", "equipo": "Ops Support", "agente": "Orumi", "resolved": 187, "cancel": 32, "wip": 0, "total": 219}, {"mes": "2026-04", "equipo": "Tech Support", "agente": "Cecilia", "resolved": 140, "cancel": 47, "wip": 0, "total": 187}, {"mes": "2026-04", "equipo": "Ops Support", "agente": "Mascorro", "resolved": 164, "cancel": 55, "wip": 0, "total": 219}, {"mes": "2026-04", "equipo": "Tech Support", "agente": "Izcoatl", "resolved": 114, "cancel": 57, "wip": 0, "total": 171}, {"mes": "2026-04", "equipo": "Ops Support", "agente": "Christian Hernandez", "resolved": 77, "cancel": 37, "wip": 0, "total": 114}, {"mes": "2026-05", "equipo": "Otros", "agente": "Otros", "resolved": 34, "cancel": 8, "wip": 6, "total": 48}, {"mes": "2026-05", "equipo": "Ops Support", "agente": "Orumi", "resolved": 219, "cancel": 35, "wip": 0, "total": 254}, {"mes": "2026-05", "equipo": "Tech Support", "agente": "Cecilia", "resolved": 105, "cancel": 55, "wip": 0, "total": 160}, {"mes": "2026-05", "equipo": "Ops Support", "agente": "Mascorro", "resolved": 141, "cancel": 59, "wip": 0, "total": 200}, {"mes": "2026-05", "equipo": "Tech Support", "agente": "Izcoatl", "resolved": 144, "cancel": 61, "wip": 0, "total": 205}, {"mes": "2026-05", "equipo": "Ops Support", "agente": "Christian Hernandez", "resolved": 149, "cancel": 54, "wip": 0, "total": 203}, {"mes": "2026-06", "equipo": "Otros", "agente": "Otros", "resolved": 37, "cancel": 11, "wip": 24, "total": 72}, {"mes": "2026-06", "equipo": "Ops Support", "agente": "Orumi", "resolved": 194, "cancel": 51, "wip": 0, "total": 245}, {"mes": "2026-06", "equipo": "Tech Support", "agente": "Cecilia", "resolved": 218, "cancel": 86, "wip": 0, "total": 304}, {"mes": "2026-06", "equipo": "Ops Support", "agente": "Mascorro", "resolved": 172, "cancel": 125, "wip": 0, "total": 297}, {"mes": "2026-06", "equipo": "Tech Support", "agente": "Izcoatl", "resolved": 112, "cancel": 52, "wip": 0, "total": 164}, {"mes": "2026-06", "equipo": "Ops Support", "agente": "Christian Hernandez", "resolved": 155, "cancel": 53, "wip": 0, "total": 208}, {"mes": "2026-07", "equipo": "Otros", "agente": "Otros", "resolved": 8, "cancel": 2, "wip": 43, "total": 53}, {"mes": "2026-07", "equipo": "Ops Support", "agente": "Orumi", "resolved": 226, "cancel": 79, "wip": 11, "total": 316}, {"mes": "2026-07", "equipo": "Tech Support", "agente": "Cecilia", "resolved": 183, "cancel": 82, "wip": 7, "total": 272}, {"mes": "2026-07", "equipo": "Ops Support", "agente": "Mascorro", "resolved": 265, "cancel": 142, "wip": 12, "total": 419}, {"mes": "2026-07", "equipo": "Tech Support", "agente": "Izcoatl", "resolved": 99, "cancel": 33, "wip": 8, "total": 140}, {"mes": "2026-07", "equipo": "Ops Support", "agente": "Christian Hernandez", "resolved": 45, "cancel": 21, "wip": 0, "total": 66}], "slaRows": [{"mes": "2025-12", "equipo": "Otros", "agente": "Otros", "resueltos": 21, "avgHoras": 698.2301587292126, "h24": 4, "h48": 6}, {"mes": "2025-12", "equipo": "Ops Support", "agente": "Orumi", "resueltos": 70, "avgHoras": 42.9838095237634, "h24": 37, "h48": 47}, {"mes": "2025-12", "equipo": "Tech Support", "agente": "Cecilia", "resueltos": 69, "avgHoras": 38.82560386379128, "h24": 39, "h48": 49}, {"mes": "2025-12", "equipo": "Ops Support", "agente": "Mascorro", "resueltos": 85, "avgHoras": 35.63607843189555, "h24": 53, "h48": 60}, {"mes": "2025-12", "equipo": "Tech Support", "agente": "Izcoatl", "resueltos": 93, "avgHoras": 38.82741935491081, "h24": 59, "h48": 64}, {"mes": "2025-12", "equipo": "Ops Support", "agente": "Christian Hernandez", "resueltos": 57, "avgHoras": 19.73596491194085, "h24": 40, "h48": 47}, {"mes": "2026-01", "equipo": "Otros", "agente": "Otros", "resueltos": 31, "avgHoras": 720.0440860228433, "h24": 5, "h48": 6}, {"mes": "2026-01", "equipo": "Ops Support", "agente": "Orumi", "resueltos": 180, "avgHoras": 29.434074074588715, "h24": 120, "h48": 132}, {"mes": "2026-01", "equipo": "Tech Support", "agente": "Cecilia", "resueltos": 155, "avgHoras": 33.73322580622569, "h24": 87, "h48": 115}, {"mes": "2026-01", "equipo": "Ops Support", "agente": "Mascorro", "resueltos": 143, "avgHoras": 25.322027971772673, "h24": 96, "h48": 106}, {"mes": "2026-01", "equipo": "Tech Support", "agente": "Izcoatl", "resueltos": 121, "avgHoras": 15.140633609299817, "h24": 98, "h48": 108}, {"mes": "2026-01", "equipo": "Ops Support", "agente": "Christian Hernandez", "resueltos": 96, "avgHoras": 36.33576388878282, "h24": 60, "h48": 63}, {"mes": "2026-02", "equipo": "Otros", "agente": "Otros", "resueltos": 40, "avgHoras": 444.1595833347179, "h24": 5, "h48": 8}, {"mes": "2026-02", "equipo": "Ops Support", "agente": "Orumi", "resueltos": 130, "avgHoras": 23.134487179666756, "h24": 95, "h48": 104}, {"mes": "2026-02", "equipo": "Tech Support", "agente": "Cecilia", "resueltos": 124, "avgHoras": 26.41370967784596, "h24": 78, "h48": 98}, {"mes": "2026-02", "equipo": "Ops Support", "agente": "Mascorro", "resueltos": 227, "avgHoras": 29.033039647954546, "h24": 148, "h48": 172}, {"mes": "2026-02", "equipo": "Tech Support", "agente": "Izcoatl", "resueltos": 151, "avgHoras": 21.707395143584897, "h24": 108, "h48": 124}, {"mes": "2026-02", "equipo": "Ops Support", "agente": "Christian Hernandez", "resueltos": 168, "avgHoras": 23.03214285728921, "h24": 117, "h48": 135}, {"mes": "2026-03", "equipo": "Otros", "agente": "Otros", "resueltos": 46, "avgHoras": 589.4293478273827, "h24": 9, "h48": 10}, {"mes": "2026-03", "equipo": "Ops Support", "agente": "Orumi", "resueltos": 185, "avgHoras": 35.87018017994391, "h24": 116, "h48": 140}, {"mes": "2026-03", "equipo": "Tech Support", "agente": "Cecilia", "resueltos": 112, "avgHoras": 32.34851190437829, "h24": 64, "h48": 83}, {"mes": "2026-03", "equipo": "Ops Support", "agente": "Mascorro", "resueltos": 187, "avgHoras": 28.021033868313154, "h24": 127, "h48": 143}, {"mes": "2026-03", "equipo": "Tech Support", "agente": "Izcoatl", "resueltos": 188, "avgHoras": 34.321808510856265, "h24": 123, "h48": 147}, {"mes": "2026-03", "equipo": "Ops Support", "agente": "Christian Hernandez", "resueltos": 112, "avgHoras": 14.32440476176063, "h24": 87, "h48": 102}, {"mes": "2026-04", "equipo": "Otros", "agente": "Otros", "resueltos": 50, "avgHoras": 366.96799999974667, "h24": 5, "h48": 15}, {"mes": "2026-04", "equipo": "Ops Support", "agente": "Orumi", "resueltos": 187, "avgHoras": 25.272281639875576, "h24": 123, "h48": 144}, {"mes": "2026-04", "equipo": "Tech Support", "agente": "Cecilia", "resueltos": 140, "avgHoras": 30.210476190144462, "h24": 90, "h48": 107}, {"mes": "2026-04", "equipo": "Ops Support", "agente": "Mascorro", "resueltos": 164, "avgHoras": 31.15589430873714, "h24": 96, "h48": 121}, {"mes": "2026-04", "equipo": "Tech Support", "agente": "Izcoatl", "resueltos": 114, "avgHoras": 22.237134502612445, "h24": 83, "h48": 96}, {"mes": "2026-04", "equipo": "Ops Support", "agente": "Christian Hernandez", "resueltos": 77, "avgHoras": 17.904545454719624, "h24": 62, "h48": 66}, {"mes": "2026-05", "equipo": "Otros", "agente": "Otros", "resueltos": 34, "avgHoras": 415.89215686303726, "h24": 7, "h48": 8}, {"mes": "2026-05", "equipo": "Ops Support", "agente": "Orumi", "resueltos": 219, "avgHoras": 29.975875189910603, "h24": 146, "h48": 165}, {"mes": "2026-05", "equipo": "Tech Support", "agente": "Cecilia", "resueltos": 105, "avgHoras": 21.251587301812002, "h24": 76, "h48": 91}, {"mes": "2026-05", "equipo": "Ops Support", "agente": "Mascorro", "resueltos": 141, "avgHoras": 24.757210402333357, "h24": 94, "h48": 115}, {"mes": "2026-05", "equipo": "Tech Support", "agente": "Izcoatl", "resueltos": 144, "avgHoras": 24.099074073679123, "h24": 102, "h48": 116}, {"mes": "2026-05", "equipo": "Ops Support", "agente": "Christian Hernandez", "resueltos": 149, "avgHoras": 25.100000000590047, "h24": 105, "h48": 116}, {"mes": "2026-06", "equipo": "Otros", "agente": "Otros", "resueltos": 37, "avgHoras": 429.9833333342261, "h24": 1, "h48": 1}, {"mes": "2026-06", "equipo": "Ops Support", "agente": "Orumi", "resueltos": 194, "avgHoras": 25.53548109944257, "h24": 135, "h48": 151}, {"mes": "2026-06", "equipo": "Tech Support", "agente": "Cecilia", "resueltos": 218, "avgHoras": 23.1026758411472, "h24": 155, "h48": 181}, {"mes": "2026-06", "equipo": "Ops Support", "agente": "Mascorro", "resueltos": 172, "avgHoras": 19.7976744189252, "h24": 126, "h48": 146}, {"mes": "2026-06", "equipo": "Tech Support", "agente": "Izcoatl", "resueltos": 112, "avgHoras": 20.20029761891679, "h24": 83, "h48": 96}, {"mes": "2026-06", "equipo": "Ops Support", "agente": "Christian Hernandez", "resueltos": 155, "avgHoras": 16.954946236480627, "h24": 112, "h48": 140}, {"mes": "2026-07", "equipo": "Otros", "agente": "Otros", "resueltos": 8, "avgHoras": 135.32083333376795, "h24": 3, "h48": 3}, {"mes": "2026-07", "equipo": "Ops Support", "agente": "Orumi", "resueltos": 226, "avgHoras": 24.41762536836673, "h24": 163, "h48": 177}, {"mes": "2026-07", "equipo": "Tech Support", "agente": "Cecilia", "resueltos": 183, "avgHoras": 25.491347905187332, "h24": 130, "h48": 150}, {"mes": "2026-07", "equipo": "Ops Support", "agente": "Mascorro", "resueltos": 265, "avgHoras": 20.41999999952485, "h24": 195, "h48": 218}, {"mes": "2026-07", "equipo": "Tech Support", "agente": "Izcoatl", "resueltos": 99, "avgHoras": 15.193434343645066, "h24": 82, "h48": 87}, {"mes": "2026-07", "equipo": "Ops Support", "agente": "Christian Hernandez", "resueltos": 45, "avgHoras": 22.07666666805744, "h24": 27, "h48": 40}], "sectionRows": [{"mes": "2025-12", "sectionType": "Account Creation General", "n": 30}, {"mes": "2025-12", "sectionType": "Cards General", "n": 45}, {"mes": "2025-12", "sectionType": "Company Data Cuadro Accionario", "n": 66}, {"mes": "2025-12", "sectionType": "Company Data Cuenta Clabe", "n": 17}, {"mes": "2025-12", "sectionType": "Company Data Fiscales", "n": 18}, {"mes": "2025-12", "sectionType": "Company Data Otros", "n": 10}, {"mes": "2025-12", "sectionType": "Company Data Reporte Credito", "n": 7}, {"mes": "2025-12", "sectionType": "KYC General", "n": 43}, {"mes": "2025-12", "sectionType": "Log In General", "n": 61}, {"mes": "2025-12", "sectionType": "Payments Dashboard", "n": 3}, {"mes": "2025-12", "sectionType": "Payments Link de Pago", "n": 2}, {"mes": "2025-12", "sectionType": "Payments Operaciones", "n": 10}, {"mes": "2025-12", "sectionType": "Payments Shop", "n": 2}, {"mes": "2025-12", "sectionType": "Payments Terminal", "n": 14}, {"mes": "2025-12", "sectionType": "Personal Data Cuenta Clabe", "n": 5}, {"mes": "2025-12", "sectionType": "Personal Data Demograficos", "n": 26}, {"mes": "2025-12", "sectionType": "Personal Data Fiscales", "n": 8}, {"mes": "2025-12", "sectionType": "Personal Data Incode", "n": 25}, {"mes": "2025-12", "sectionType": "Personal Data Otros", "n": 22}, {"mes": "2025-12", "sectionType": "Personal Data Reporte Credito", "n": 28}, {"mes": "2025-12", "sectionType": "Profile General", "n": 14}, {"mes": "2025-12", "sectionType": "Working Capital General", "n": 112}, {"mes": "2026-01", "sectionType": "Account Creation General", "n": 52}, {"mes": "2026-01", "sectionType": "Cards General", "n": 80}, {"mes": "2026-01", "sectionType": "Company Data Cuadro Accionario", "n": 112}, {"mes": "2026-01", "sectionType": "Company Data Cuenta Clabe", "n": 14}, {"mes": "2026-01", "sectionType": "Company Data Fiscales", "n": 41}, {"mes": "2026-01", "sectionType": "Company Data Otros", "n": 19}, {"mes": "2026-01", "sectionType": "Company Data Reporte Credito", "n": 12}, {"mes": "2026-01", "sectionType": "KYC General", "n": 74}, {"mes": "2026-01", "sectionType": "Log In General", "n": 120}, {"mes": "2026-01", "sectionType": "Payments Dashboard", "n": 4}, {"mes": "2026-01", "sectionType": "Payments Link de Pago", "n": 6}, {"mes": "2026-01", "sectionType": "Payments Operaciones", "n": 12}, {"mes": "2026-01", "sectionType": "Payments Shop", "n": 1}, {"mes": "2026-01", "sectionType": "Payments Terminal", "n": 15}, {"mes": "2026-01", "sectionType": "Personal Data Cuenta Clabe", "n": 4}, {"mes": "2026-01", "sectionType": "Personal Data Demograficos", "n": 100}, {"mes": "2026-01", "sectionType": "Personal Data Fiscales", "n": 7}, {"mes": "2026-01", "sectionType": "Personal Data Incode", "n": 32}, {"mes": "2026-01", "sectionType": "Personal Data Otros", "n": 28}, {"mes": "2026-01", "sectionType": "Personal Data Reporte Credito", "n": 44}, {"mes": "2026-01", "sectionType": "Profile General", "n": 45}, {"mes": "2026-01", "sectionType": "Working Capital General", "n": 170}, {"mes": "2026-02", "sectionType": "Account Creation General", "n": 54}, {"mes": "2026-02", "sectionType": "Cards General", "n": 75}, {"mes": "2026-02", "sectionType": "Company Data Cuadro Accionario", "n": 152}, {"mes": "2026-02", "sectionType": "Company Data Cuenta Clabe", "n": 28}, {"mes": "2026-02", "sectionType": "Company Data Fiscales", "n": 51}, {"mes": "2026-02", "sectionType": "Company Data Otros", "n": 16}, {"mes": "2026-02", "sectionType": "Company Data Reporte Credito", "n": 6}, {"mes": "2026-02", "sectionType": "KYC General", "n": 56}, {"mes": "2026-02", "sectionType": "Log In General", "n": 97}, {"mes": "2026-02", "sectionType": "Payments Dashboard", "n": 1}, {"mes": "2026-02", "sectionType": "Payments Link de Pago", "n": 7}, {"mes": "2026-02", "sectionType": "Payments Operaciones", "n": 12}, {"mes": "2026-02", "sectionType": "Payments Shop", "n": 3}, {"mes": "2026-02", "sectionType": "Payments Terminal", "n": 23}, {"mes": "2026-02", "sectionType": "Personal Data Cuenta Clabe", "n": 8}, {"mes": "2026-02", "sectionType": "Personal Data Demograficos", "n": 138}, {"mes": "2026-02", "sectionType": "Personal Data Fiscales", "n": 11}, {"mes": "2026-02", "sectionType": "Personal Data Incode", "n": 30}, {"mes": "2026-02", "sectionType": "Personal Data Otros", "n": 33}, {"mes": "2026-02", "sectionType": "Personal Data Reporte Credito", "n": 32}, {"mes": "2026-02", "sectionType": "Profile General", "n": 59}, {"mes": "2026-02", "sectionType": "Working Capital General", "n": 204}, {"mes": "2026-03", "sectionType": "Account Creation General", "n": 59}, {"mes": "2026-03", "sectionType": "Cards General", "n": 97}, {"mes": "2026-03", "sectionType": "Company Data Cuadro Accionario", "n": 141}, {"mes": "2026-03", "sectionType": "Company Data Cuenta Clabe", "n": 26}, {"mes": "2026-03", "sectionType": "Company Data Fiscales", "n": 43}, {"mes": "2026-03", "sectionType": "Company Data Otros", "n": 19}, {"mes": "2026-03", "sectionType": "Company Data Reporte Credito", "n": 9}, {"mes": "2026-03", "sectionType": "KYC General", "n": 45}, {"mes": "2026-03", "sectionType": "Log In General", "n": 96}, {"mes": "2026-03", "sectionType": "Payments Dashboard", "n": 3}, {"mes": "2026-03", "sectionType": "Payments Link de Pago", "n": 6}, {"mes": "2026-03", "sectionType": "Payments Operaciones", "n": 31}, {"mes": "2026-03", "sectionType": "Payments Terminal", "n": 26}, {"mes": "2026-03", "sectionType": "Personal Data Cuenta Clabe", "n": 9}, {"mes": "2026-03", "sectionType": "Personal Data Demograficos", "n": 127}, {"mes": "2026-03", "sectionType": "Personal Data Fiscales", "n": 10}, {"mes": "2026-03", "sectionType": "Personal Data Incode", "n": 36}, {"mes": "2026-03", "sectionType": "Personal Data Otros", "n": 25}, {"mes": "2026-03", "sectionType": "Personal Data Reporte Credito", "n": 40}, {"mes": "2026-03", "sectionType": "Profile General", "n": 45}, {"mes": "2026-03", "sectionType": "Working Capital General", "n": 194}, {"mes": "2026-04", "sectionType": "Account Creation General", "n": 59}, {"mes": "2026-04", "sectionType": "Cards General", "n": 62}, {"mes": "2026-04", "sectionType": "Company Data Cuadro Accionario", "n": 104}, {"mes": "2026-04", "sectionType": "Company Data Cuenta Clabe", "n": 29}, {"mes": "2026-04", "sectionType": "Company Data Fiscales", "n": 16}, {"mes": "2026-04", "sectionType": "Company Data Otros", "n": 14}, {"mes": "2026-04", "sectionType": "Company Data Reporte Credito", "n": 9}, {"mes": "2026-04", "sectionType": "KYC General", "n": 40}, {"mes": "2026-04", "sectionType": "Log In General", "n": 82}, {"mes": "2026-04", "sectionType": "Payments Dashboard", "n": 11}, {"mes": "2026-04", "sectionType": "Payments Link de Pago", "n": 7}, {"mes": "2026-04", "sectionType": "Payments Operaciones", "n": 16}, {"mes": "2026-04", "sectionType": "Payments Terminal", "n": 27}, {"mes": "2026-04", "sectionType": "Personal Data Cuenta Clabe", "n": 13}, {"mes": "2026-04", "sectionType": "Personal Data Demograficos", "n": 117}, {"mes": "2026-04", "sectionType": "Personal Data Fiscales", "n": 7}, {"mes": "2026-04", "sectionType": "Personal Data Incode", "n": 36}, {"mes": "2026-04", "sectionType": "Personal Data Otros", "n": 17}, {"mes": "2026-04", "sectionType": "Personal Data Reporte Credito", "n": 55}, {"mes": "2026-04", "sectionType": "Profile General", "n": 72}, {"mes": "2026-04", "sectionType": "Working Capital General", "n": 180}, {"mes": "2026-05", "sectionType": "Account Creation General", "n": 69}, {"mes": "2026-05", "sectionType": "Cards General", "n": 67}, {"mes": "2026-05", "sectionType": "Company Data Cuadro Accionario", "n": 122}, {"mes": "2026-05", "sectionType": "Company Data Cuenta Clabe", "n": 24}, {"mes": "2026-05", "sectionType": "Company Data Fiscales", "n": 18}, {"mes": "2026-05", "sectionType": "Company Data Otros", "n": 7}, {"mes": "2026-05", "sectionType": "Company Data Reporte Credito", "n": 12}, {"mes": "2026-05", "sectionType": "KYC General", "n": 65}, {"mes": "2026-05", "sectionType": "Log In General", "n": 137}, {"mes": "2026-05", "sectionType": "Payments Dashboard", "n": 3}, {"mes": "2026-05", "sectionType": "Payments Link de Pago", "n": 7}, {"mes": "2026-05", "sectionType": "Payments Operaciones", "n": 8}, {"mes": "2026-05", "sectionType": "Payments Shop", "n": 5}, {"mes": "2026-05", "sectionType": "Payments Terminal", "n": 23}, {"mes": "2026-05", "sectionType": "Personal Data Cuenta Clabe", "n": 10}, {"mes": "2026-05", "sectionType": "Personal Data Demograficos", "n": 147}, {"mes": "2026-05", "sectionType": "Personal Data Fiscales", "n": 5}, {"mes": "2026-05", "sectionType": "Personal Data Incode", "n": 54}, {"mes": "2026-05", "sectionType": "Personal Data Otros", "n": 24}, {"mes": "2026-05", "sectionType": "Personal Data Reporte Credito", "n": 58}, {"mes": "2026-05", "sectionType": "Profile General", "n": 37}, {"mes": "2026-05", "sectionType": "Working Capital General", "n": 168}, {"mes": "2026-06", "sectionType": "Account Creation General", "n": 113}, {"mes": "2026-06", "sectionType": "Cards General", "n": 109}, {"mes": "2026-06", "sectionType": "Company Data Cuadro Accionario", "n": 109}, {"mes": "2026-06", "sectionType": "Company Data Cuenta Clabe", "n": 27}, {"mes": "2026-06", "sectionType": "Company Data Fiscales", "n": 32}, {"mes": "2026-06", "sectionType": "Company Data Otros", "n": 15}, {"mes": "2026-06", "sectionType": "Company Data Reporte Credito", "n": 13}, {"mes": "2026-06", "sectionType": "KYC General", "n": 97}, {"mes": "2026-06", "sectionType": "Log In General", "n": 121}, {"mes": "2026-06", "sectionType": "Payments Dashboard", "n": 3}, {"mes": "2026-06", "sectionType": "Payments Link de Pago", "n": 20}, {"mes": "2026-06", "sectionType": "Payments Operaciones", "n": 9}, {"mes": "2026-06", "sectionType": "Payments Shop", "n": 2}, {"mes": "2026-06", "sectionType": "Payments Terminal", "n": 31}, {"mes": "2026-06", "sectionType": "Personal Data Cuenta Clabe", "n": 14}, {"mes": "2026-06", "sectionType": "Personal Data Demograficos", "n": 144}, {"mes": "2026-06", "sectionType": "Personal Data Fiscales", "n": 13}, {"mes": "2026-06", "sectionType": "Personal Data Incode", "n": 49}, {"mes": "2026-06", "sectionType": "Personal Data Otros", "n": 21}, {"mes": "2026-06", "sectionType": "Personal Data Reporte Credito", "n": 61}, {"mes": "2026-06", "sectionType": "Profile General", "n": 40}, {"mes": "2026-06", "sectionType": "Working Capital General", "n": 247}, {"mes": "2026-07", "sectionType": "Account Creation General", "n": 122}, {"mes": "2026-07", "sectionType": "Cards General", "n": 112}, {"mes": "2026-07", "sectionType": "Company Data Cuadro Accionario", "n": 119}, {"mes": "2026-07", "sectionType": "Company Data Cuenta Clabe", "n": 27}, {"mes": "2026-07", "sectionType": "Company Data Fiscales", "n": 31}, {"mes": "2026-07", "sectionType": "Company Data Otros", "n": 10}, {"mes": "2026-07", "sectionType": "Company Data Reporte Credito", "n": 8}, {"mes": "2026-07", "sectionType": "KYC General", "n": 115}, {"mes": "2026-07", "sectionType": "Log In General", "n": 150}, {"mes": "2026-07", "sectionType": "Payments Dashboard", "n": 1}, {"mes": "2026-07", "sectionType": "Payments Link de Pago", "n": 6}, {"mes": "2026-07", "sectionType": "Payments Operaciones", "n": 10}, {"mes": "2026-07", "sectionType": "Payments Shop", "n": 2}, {"mes": "2026-07", "sectionType": "Payments Terminal", "n": 25}, {"mes": "2026-07", "sectionType": "Personal Data Cuenta Clabe", "n": 11}, {"mes": "2026-07", "sectionType": "Personal Data Demograficos", "n": 165}, {"mes": "2026-07", "sectionType": "Personal Data Fiscales", "n": 10}, {"mes": "2026-07", "sectionType": "Personal Data Incode", "n": 36}, {"mes": "2026-07", "sectionType": "Personal Data Otros", "n": 20}, {"mes": "2026-07", "sectionType": "Personal Data Reporte Credito", "n": 47}, {"mes": "2026-07", "sectionType": "Profile General", "n": 21}, {"mes": "2026-07", "sectionType": "Working Capital General", "n": 218}], "canalRows": [{"mes": "2025-12", "canal": "Brokers", "n": 43}, {"mes": "2025-12", "canal": "Comercial", "n": 443}, {"mes": "2025-12", "canal": "Customer Success", "n": 49}, {"mes": "2025-12", "canal": "Customer Success Payments", "n": 8}, {"mes": "2025-12", "canal": "KYC", "n": 10}, {"mes": "2025-12", "canal": "Operaciones", "n": 15}, {"mes": "2026-01", "canal": "Brokers", "n": 107}, {"mes": "2026-01", "canal": "Comercial", "n": 777}, {"mes": "2026-01", "canal": "Customer Success", "n": 45}, {"mes": "2026-01", "canal": "Customer Success Payments", "n": 23}, {"mes": "2026-01", "canal": "KYC", "n": 20}, {"mes": "2026-01", "canal": "Operaciones", "n": 20}, {"mes": "2026-02", "canal": "Brokers", "n": 130}, {"mes": "2026-02", "canal": "Comercial", "n": 824}, {"mes": "2026-02", "canal": "Customer Success", "n": 80}, {"mes": "2026-02", "canal": "Customer Success Payments", "n": 30}, {"mes": "2026-02", "canal": "KYC", "n": 17}, {"mes": "2026-02", "canal": "Operaciones", "n": 15}, {"mes": "2026-03", "canal": "Brokers", "n": 119}, {"mes": "2026-03", "canal": "Comercial", "n": 807}, {"mes": "2026-03", "canal": "Customer Success", "n": 83}, {"mes": "2026-03", "canal": "Customer Success Payments", "n": 27}, {"mes": "2026-03", "canal": "KYC", "n": 16}, {"mes": "2026-03", "canal": "Operaciones", "n": 35}, {"mes": "2026-04", "canal": "Brokers", "n": 79}, {"mes": "2026-04", "canal": "Comercial", "n": 727}, {"mes": "2026-04", "canal": "Customer Success", "n": 81}, {"mes": "2026-04", "canal": "Customer Success Payments", "n": 27}, {"mes": "2026-04", "canal": "KYC", "n": 34}, {"mes": "2026-04", "canal": "Operaciones", "n": 25}, {"mes": "2026-05", "canal": "Brokers", "n": 95}, {"mes": "2026-05", "canal": "Comercial", "n": 813}, {"mes": "2026-05", "canal": "Customer Success", "n": 83}, {"mes": "2026-05", "canal": "Customer Success Payments", "n": 41}, {"mes": "2026-05", "canal": "KYC", "n": 32}, {"mes": "2026-05", "canal": "Operaciones", "n": 6}, {"mes": "2026-06", "canal": "Brokers", "n": 122}, {"mes": "2026-06", "canal": "Comercial", "n": 962}, {"mes": "2026-06", "canal": "Customer Success", "n": 88}, {"mes": "2026-06", "canal": "Customer Success Payments", "n": 54}, {"mes": "2026-06", "canal": "KYC", "n": 57}, {"mes": "2026-06", "canal": "Operaciones", "n": 7}, {"mes": "2026-07", "canal": "Brokers", "n": 113}, {"mes": "2026-07", "canal": "Comercial", "n": 1018}, {"mes": "2026-07", "canal": "Customer Success", "n": 77}, {"mes": "2026-07", "canal": "Customer Success Payments", "n": 30}, {"mes": "2026-07", "canal": "KYC", "n": 53}, {"mes": "2026-07", "canal": "Operaciones", "n": 12}], "clienteRows": [{"mes": "2025-12", "tipoCliente": "Cards", "n": 17}, {"mes": "2025-12", "tipoCliente": "Former", "n": 31}, {"mes": "2025-12", "tipoCliente": "FTL", "n": 393}, {"mes": "2025-12", "tipoCliente": "Payments", "n": 38}, {"mes": "2025-12", "tipoCliente": "REM", "n": 14}, {"mes": "2025-12", "tipoCliente": "Tasa Natural", "n": 1}, {"mes": "2025-12", "tipoCliente": "TopUp", "n": 47}, {"mes": "2025-12", "tipoCliente": "Xsell", "n": 27}, {"mes": "2026-01", "tipoCliente": "Cards", "n": 31}, {"mes": "2026-01", "tipoCliente": "Former", "n": 70}, {"mes": "2026-01", "tipoCliente": "FTL", "n": 683}, {"mes": "2026-01", "tipoCliente": "Payments", "n": 55}, {"mes": "2026-01", "tipoCliente": "REM", "n": 30}, {"mes": "2026-01", "tipoCliente": "Tasa Natural", "n": 1}, {"mes": "2026-01", "tipoCliente": "TopUp", "n": 87}, {"mes": "2026-01", "tipoCliente": "Xsell", "n": 35}, {"mes": "2026-02", "tipoCliente": "Cards", "n": 25}, {"mes": "2026-02", "tipoCliente": "Former", "n": 73}, {"mes": "2026-02", "tipoCliente": "FTL", "n": 790}, {"mes": "2026-02", "tipoCliente": "Payments", "n": 62}, {"mes": "2026-02", "tipoCliente": "REM", "n": 28}, {"mes": "2026-02", "tipoCliente": "Tasa Natural", "n": 3}, {"mes": "2026-02", "tipoCliente": "TopUp", "n": 90}, {"mes": "2026-02", "tipoCliente": "Xsell", "n": 25}, {"mes": "2026-03", "tipoCliente": "Cards", "n": 41}, {"mes": "2026-03", "tipoCliente": "Former", "n": 87}, {"mes": "2026-03", "tipoCliente": "FTL", "n": 741}, {"mes": "2026-03", "tipoCliente": "Payments", "n": 71}, {"mes": "2026-03", "tipoCliente": "REM", "n": 32}, {"mes": "2026-03", "tipoCliente": "Tasa Natural", "n": 2}, {"mes": "2026-03", "tipoCliente": "TopUp", "n": 73}, {"mes": "2026-03", "tipoCliente": "Xsell", "n": 40}, {"mes": "2026-04", "tipoCliente": "Cards", "n": 38}, {"mes": "2026-04", "tipoCliente": "Former", "n": 107}, {"mes": "2026-04", "tipoCliente": "FTL", "n": 617}, {"mes": "2026-04", "tipoCliente": "Payments", "n": 59}, {"mes": "2026-04", "tipoCliente": "REM", "n": 25}, {"mes": "2026-04", "tipoCliente": "Tasa Natural", "n": 2}, {"mes": "2026-04", "tipoCliente": "TopUp", "n": 94}, {"mes": "2026-04", "tipoCliente": "Xsell", "n": 31}, {"mes": "2026-05", "tipoCliente": "Cards", "n": 47}, {"mes": "2026-05", "tipoCliente": "Former", "n": 127}, {"mes": "2026-05", "tipoCliente": "FTL", "n": 703}, {"mes": "2026-05", "tipoCliente": "Payments", "n": 57}, {"mes": "2026-05", "tipoCliente": "REM", "n": 54}, {"mes": "2026-05", "tipoCliente": "TopUp", "n": 64}, {"mes": "2026-05", "tipoCliente": "Xsell", "n": 18}, {"mes": "2026-06", "tipoCliente": "Cards", "n": 62}, {"mes": "2026-06", "tipoCliente": "Former", "n": 111}, {"mes": "2026-06", "tipoCliente": "FTL", "n": 858}, {"mes": "2026-06", "tipoCliente": "Payments", "n": 70}, {"mes": "2026-06", "tipoCliente": "REM", "n": 63}, {"mes": "2026-06", "tipoCliente": "TopUp", "n": 99}, {"mes": "2026-06", "tipoCliente": "Xsell", "n": 27}, {"mes": "2026-07", "tipoCliente": "Cards", "n": 91}, {"mes": "2026-07", "tipoCliente": "Former", "n": 126}, {"mes": "2026-07", "tipoCliente": "FTL", "n": 919}, {"mes": "2026-07", "tipoCliente": "Payments", "n": 52}, {"mes": "2026-07", "tipoCliente": "REM", "n": 39}, {"mes": "2026-07", "tipoCliente": "TopUp", "n": 56}, {"mes": "2026-07", "tipoCliente": "Xsell", "n": 20}], "detailTypeRows": [{"mes": "2025-12", "detailType": "Accionista", "n": 7}, {"mes": "2025-12", "detailType": "Actualizar CSF", "n": 15}, {"mes": "2025-12", "detailType": "Agregar Nuevo Integrante", "n": 51}, {"mes": "2025-12", "detailType": "Ajuste De Tipo De Visita", "n": 16}, {"mes": "2025-12", "detailType": "Bateria", "n": 1}, {"mes": "2025-12", "detailType": "Carga De Datos", "n": 4}, {"mes": "2025-12", "detailType": "Carga De Documentos", "n": 4}, {"mes": "2025-12", "detailType": "Celular", "n": 2}, {"mes": "2025-12", "detailType": "Celular Ya Existe", "n": 1}, {"mes": "2025-12", "detailType": "CIEC", "n": 7}, {"mes": "2025-12", "detailType": "Cobro Movimiento No Reflejado", "n": 2}, {"mes": "2025-12", "detailType": "Comisiones", "n": 3}, {"mes": "2025-12", "detailType": "Contracargos", "n": 2}, {"mes": "2025-12", "detailType": "Contrato Y Pagare", "n": 28}, {"mes": "2025-12", "detailType": "Correo Ya Existe", "n": 3}, {"mes": "2025-12", "detailType": "Cuadro Accionario", "n": 8}, {"mes": "2025-12", "detailType": "CURP", "n": 5}, {"mes": "2025-12", "detailType": "Descarga Facturacion", "n": 4}, {"mes": "2025-12", "detailType": "Dispersiones", "n": 5}, {"mes": "2025-12", "detailType": "Dispersión y Domiciliación", "n": 8}, {"mes": "2025-12", "detailType": "Empresarial", "n": 1}, {"mes": "2025-12", "detailType": "Envio de OTP", "n": 4}, {"mes": "2025-12", "detailType": "Equipo De Trabajo", "n": 3}, {"mes": "2025-12", "detailType": "Error Al Cambiar De Etapa", "n": 13}, {"mes": "2025-12", "detailType": "Error Al Dispersar", "n": 2}, {"mes": "2025-12", "detailType": "Error De Cobro Link Pago", "n": 2}, {"mes": "2025-12", "detailType": "Error De Cobro Terminal", "n": 5}, {"mes": "2025-12", "detailType": "Error Despues De Iniciar Sesion", "n": 28}, {"mes": "2025-12", "detailType": "Fallo De OTP Para Iniciar Sesion", "n": 4}, {"mes": "2025-12", "detailType": "Fecha Nacimiento", "n": 2}, {"mes": "2025-12", "detailType": "Incode", "n": 24}, {"mes": "2025-12", "detailType": "Lugar Nacimiento", "n": 1}, {"mes": "2025-12", "detailType": "Mas de 3 rechazos", "n": 10}, {"mes": "2025-12", "detailType": "No Aparece Oferta", "n": 15}, {"mes": "2025-12", "detailType": "No Hay Visibilidad Falta Documento", "n": 4}, {"mes": "2025-12", "detailType": "Nombre Comercial", "n": 1}, {"mes": "2025-12", "detailType": "Nombre Completo", "n": 5}, {"mes": "2025-12", "detailType": "OTP", "n": 7}, {"mes": "2025-12", "detailType": "Otro Terminal", "n": 3}, {"mes": "2025-12", "detailType": "Otros", "n": 89}, {"mes": "2025-12", "detailType": "Personal", "n": 6}, {"mes": "2025-12", "detailType": "Problemas Etapas KYC", "n": 25}, {"mes": "2025-12", "detailType": "Problemas Inconsistencias", "n": 28}, {"mes": "2025-12", "detailType": "Problemas Para Iniciar Sesion", "n": 20}, {"mes": "2025-12", "detailType": "Reporte Credito OS", "n": 21}, {"mes": "2025-12", "detailType": "Reporte Credito PR", "n": 1}, {"mes": "2025-12", "detailType": "Reporte Credito RL", "n": 6}, {"mes": "2025-12", "detailType": "RFC", "n": 11}, {"mes": "2025-12", "detailType": "RFC Ya Existe", "n": 12}, {"mes": "2025-12", "detailType": "Rol", "n": 8}, {"mes": "2025-12", "detailType": "Solicitud Aprobada No Genero Loan", "n": 2}, {"mes": "2025-12", "detailType": "Tasa Natural", "n": 1}, {"mes": "2025-12", "detailType": "Terminal", "n": 2}, {"mes": "2025-12", "detailType": "Validación", "n": 14}, {"mes": "2025-12", "detailType": "Videoselfie", "n": 11}, {"mes": "2025-12", "detailType": "Vinculacion", "n": 1}, {"mes": "2026-01", "detailType": "Accionista", "n": 23}, {"mes": "2026-01", "detailType": "Actualizar CSF", "n": 17}, {"mes": "2026-01", "detailType": "Agregar Nuevo Integrante", "n": 74}, {"mes": "2026-01", "detailType": "Ajuste De Tipo De Visita", "n": 35}, {"mes": "2026-01", "detailType": "Carga De Documentos", "n": 10}, {"mes": "2026-01", "detailType": "Celular", "n": 2}, {"mes": "2026-01", "detailType": "Celular Ya Existe", "n": 5}, {"mes": "2026-01", "detailType": "CIEC", "n": 7}, {"mes": "2026-01", "detailType": "Cobro Movimiento No Reflejado", "n": 1}, {"mes": "2026-01", "detailType": "Comisiones", "n": 1}, {"mes": "2026-01", "detailType": "Contracargos", "n": 4}, {"mes": "2026-01", "detailType": "Contrato Y Pagare", "n": 21}, {"mes": "2026-01", "detailType": "Correo Ya Existe", "n": 8}, {"mes": "2026-01", "detailType": "Cuadro Accionario", "n": 10}, {"mes": "2026-01", "detailType": "CURP", "n": 18}, {"mes": "2026-01", "detailType": "Descarga Facturacion", "n": 17}, {"mes": "2026-01", "detailType": "Dispersiones", "n": 7}, {"mes": "2026-01", "detailType": "Dispersión y Domiciliación", "n": 6}, {"mes": "2026-01", "detailType": "Empresarial", "n": 5}, {"mes": "2026-01", "detailType": "Envio de OTP", "n": 3}, {"mes": "2026-01", "detailType": "Equipo De Trabajo", "n": 9}, {"mes": "2026-01", "detailType": "Error Al Cambiar De Etapa", "n": 16}, {"mes": "2026-01", "detailType": "Error Al Dispersar", "n": 3}, {"mes": "2026-01", "detailType": "Error De Cobro Link Pago", "n": 3}, {"mes": "2026-01", "detailType": "Error De Cobro Terminal", "n": 6}, {"mes": "2026-01", "detailType": "Error Despues De Iniciar Sesion", "n": 32}, {"mes": "2026-01", "detailType": "Estados De Cuenta", "n": 1}, {"mes": "2026-01", "detailType": "Fallo De OTP Para Iniciar Sesion", "n": 25}, {"mes": "2026-01", "detailType": "Fecha Nacimiento", "n": 11}, {"mes": "2026-01", "detailType": "Incode", "n": 34}, {"mes": "2026-01", "detailType": "Lugar Nacimiento", "n": 2}, {"mes": "2026-01", "detailType": "Mas de 3 rechazos", "n": 19}, {"mes": "2026-01", "detailType": "No Aparece Oferta", "n": 40}, {"mes": "2026-01", "detailType": "No Hay Visibilidad Falta Documento", "n": 10}, {"mes": "2026-01", "detailType": "Nombre Comercial", "n": 1}, {"mes": "2026-01", "detailType": "Nombre Completo", "n": 23}, {"mes": "2026-01", "detailType": "OTP", "n": 12}, {"mes": "2026-01", "detailType": "Otro Link Pago", "n": 3}, {"mes": "2026-01", "detailType": "Otro Terminal", "n": 7}, {"mes": "2026-01", "detailType": "Otros", "n": 154}, {"mes": "2026-01", "detailType": "Personal", "n": 21}, {"mes": "2026-01", "detailType": "Problemas Etapas KYC", "n": 33}, {"mes": "2026-01", "detailType": "Problemas Inconsistencias", "n": 46}, {"mes": "2026-01", "detailType": "Problemas Para Iniciar Sesion", "n": 40}, {"mes": "2026-01", "detailType": "Razon Social", "n": 8}, {"mes": "2026-01", "detailType": "Reporte Credito OS", "n": 41}, {"mes": "2026-01", "detailType": "Reporte Credito PR", "n": 1}, {"mes": "2026-01", "detailType": "Reporte Credito RL", "n": 2}, {"mes": "2026-01", "detailType": "RFC", "n": 44}, {"mes": "2026-01", "detailType": "RFC Ya Existe", "n": 25}, {"mes": "2026-01", "detailType": "Rol", "n": 15}, {"mes": "2026-01", "detailType": "Se Solicitan Datos Incorrectos", "n": 3}, {"mes": "2026-01", "detailType": "SIM", "n": 1}, {"mes": "2026-01", "detailType": "Solicitud Aprobada No Genero Loan", "n": 1}, {"mes": "2026-01", "detailType": "Tasa Natural", "n": 2}, {"mes": "2026-01", "detailType": "Terminal", "n": 1}, {"mes": "2026-01", "detailType": "Validación", "n": 12}, {"mes": "2026-01", "detailType": "Videoselfie", "n": 10}, {"mes": "2026-01", "detailType": "Vinculacion", "n": 1}, {"mes": "2026-02", "detailType": "Accionista", "n": 22}, {"mes": "2026-02", "detailType": "Actualizar CSF", "n": 18}, {"mes": "2026-02", "detailType": "Actualizar Reporte", "n": 3}, {"mes": "2026-02", "detailType": "Agregar Nuevo Integrante", "n": 106}, {"mes": "2026-02", "detailType": "Ajuste De Tipo De Visita", "n": 29}, {"mes": "2026-02", "detailType": "Carga De Datos", "n": 1}, {"mes": "2026-02", "detailType": "Carga De Documentos", "n": 29}, {"mes": "2026-02", "detailType": "Celular", "n": 27}, {"mes": "2026-02", "detailType": "Celular Ya Existe", "n": 1}, {"mes": "2026-02", "detailType": "CIEC", "n": 16}, {"mes": "2026-02", "detailType": "Comisiones", "n": 3}, {"mes": "2026-02", "detailType": "Contracargos", "n": 5}, {"mes": "2026-02", "detailType": "Contrato Y Pagare", "n": 27}, {"mes": "2026-02", "detailType": "Correo Ya Existe", "n": 11}, {"mes": "2026-02", "detailType": "Cuadro Accionario", "n": 15}, {"mes": "2026-02", "detailType": "CURP", "n": 11}, {"mes": "2026-02", "detailType": "Descarga Facturacion", "n": 27}, {"mes": "2026-02", "detailType": "Dispersiones", "n": 4}, {"mes": "2026-02", "detailType": "Dispersión y Domiciliación", "n": 12}, {"mes": "2026-02", "detailType": "Empresarial", "n": 9}, {"mes": "2026-02", "detailType": "Envio de OTP", "n": 4}, {"mes": "2026-02", "detailType": "Equipo De Trabajo", "n": 15}, {"mes": "2026-02", "detailType": "Error Al Cambiar De Etapa", "n": 13}, {"mes": "2026-02", "detailType": "Error Al Dispersar", "n": 5}, {"mes": "2026-02", "detailType": "Error De Cobro Link Pago", "n": 5}, {"mes": "2026-02", "detailType": "Error De Cobro Terminal", "n": 9}, {"mes": "2026-02", "detailType": "Error Despues De Iniciar Sesion", "n": 47}, {"mes": "2026-02", "detailType": "Fallo De OTP Para Iniciar Sesion", "n": 8}, {"mes": "2026-02", "detailType": "Fecha Nacimiento", "n": 8}, {"mes": "2026-02", "detailType": "Impresion Tickets", "n": 2}, {"mes": "2026-02", "detailType": "Incode", "n": 35}, {"mes": "2026-02", "detailType": "Mas de 3 rechazos", "n": 11}, {"mes": "2026-02", "detailType": "No Aparece Oferta", "n": 31}, {"mes": "2026-02", "detailType": "No Hay Visibilidad Falta Documento", "n": 5}, {"mes": "2026-02", "detailType": "Nombre Comercial", "n": 1}, {"mes": "2026-02", "detailType": "Nombre Completo", "n": 40}, {"mes": "2026-02", "detailType": "OTP", "n": 3}, {"mes": "2026-02", "detailType": "Otro Link Pago", "n": 2}, {"mes": "2026-02", "detailType": "Otro Terminal", "n": 11}, {"mes": "2026-02", "detailType": "Otros", "n": 173}, {"mes": "2026-02", "detailType": "Personal", "n": 6}, {"mes": "2026-02", "detailType": "Problemas Etapas KYC", "n": 29}, {"mes": "2026-02", "detailType": "Problemas Inconsistencias", "n": 49}, {"mes": "2026-02", "detailType": "Problemas Para Iniciar Sesion", "n": 24}, {"mes": "2026-02", "detailType": "Razon Social", "n": 6}, {"mes": "2026-02", "detailType": "Reporte Credito OS", "n": 28}, {"mes": "2026-02", "detailType": "Reporte Credito RL", "n": 4}, {"mes": "2026-02", "detailType": "RFC", "n": 52}, {"mes": "2026-02", "detailType": "RFC Ya Existe", "n": 25}, {"mes": "2026-02", "detailType": "Rol", "n": 24}, {"mes": "2026-02", "detailType": "Se Solicitan Datos Incorrectos", "n": 1}, {"mes": "2026-02", "detailType": "Solicitud Aprobada No Genero Loan", "n": 1}, {"mes": "2026-02", "detailType": "Tasa Natural", "n": 1}, {"mes": "2026-02", "detailType": "Terminal", "n": 3}, {"mes": "2026-02", "detailType": "Validación", "n": 24}, {"mes": "2026-02", "detailType": "Videoselfie", "n": 15}, {"mes": "2026-03", "detailType": "Accionista", "n": 21}, {"mes": "2026-03", "detailType": "Actualizar CSF", "n": 12}, {"mes": "2026-03", "detailType": "Actualizar Reporte", "n": 7}, {"mes": "2026-03", "detailType": "Agregar Nuevo Integrante", "n": 101}, {"mes": "2026-03", "detailType": "Ajuste De Tipo De Visita", "n": 20}, {"mes": "2026-03", "detailType": "Barra Negra Sin Datos", "n": 1}, {"mes": "2026-03", "detailType": "Biométricos requeridos", "n": 13}, {"mes": "2026-03", "detailType": "Carga De Datos", "n": 3}, {"mes": "2026-03", "detailType": "Carga De Documentos", "n": 27}, {"mes": "2026-03", "detailType": "Celular", "n": 12}, {"mes": "2026-03", "detailType": "Celular Ya Existe", "n": 3}, {"mes": "2026-03", "detailType": "CIEC", "n": 21}, {"mes": "2026-03", "detailType": "Cobro Movimiento No Reflejado", "n": 1}, {"mes": "2026-03", "detailType": "Comisiones", "n": 3}, {"mes": "2026-03", "detailType": "Contracargos", "n": 7}, {"mes": "2026-03", "detailType": "Contrato Y Pagare", "n": 40}, {"mes": "2026-03", "detailType": "Correo Ya Existe", "n": 9}, {"mes": "2026-03", "detailType": "Cuadro Accionario", "n": 9}, {"mes": "2026-03", "detailType": "CURP", "n": 19}, {"mes": "2026-03", "detailType": "Descarga Facturacion", "n": 20}, {"mes": "2026-03", "detailType": "Devoluciones", "n": 3}, {"mes": "2026-03", "detailType": "Dispersiones", "n": 18}, {"mes": "2026-03", "detailType": "Dispersión y Domiciliación", "n": 18}, {"mes": "2026-03", "detailType": "Empresarial", "n": 5}, {"mes": "2026-03", "detailType": "Envio de OTP", "n": 1}, {"mes": "2026-03", "detailType": "Equipo De Trabajo", "n": 4}, {"mes": "2026-03", "detailType": "Error Al Cambiar De Etapa", "n": 12}, {"mes": "2026-03", "detailType": "Error Al Dispersar", "n": 3}, {"mes": "2026-03", "detailType": "Error De Cobro Link Pago", "n": 3}, {"mes": "2026-03", "detailType": "Error De Cobro Terminal", "n": 9}, {"mes": "2026-03", "detailType": "Error Despues De Iniciar Sesion", "n": 29}, {"mes": "2026-03", "detailType": "Estados De Cuenta", "n": 1}, {"mes": "2026-03", "detailType": "Fallo De OTP Para Iniciar Sesion", "n": 13}, {"mes": "2026-03", "detailType": "Fecha Nacimiento", "n": 11}, {"mes": "2026-03", "detailType": "Impresion Tickets", "n": 1}, {"mes": "2026-03", "detailType": "Incode", "n": 37}, {"mes": "2026-03", "detailType": "Mas de 3 rechazos", "n": 17}, {"mes": "2026-03", "detailType": "No Aparece Oferta", "n": 44}, {"mes": "2026-03", "detailType": "No Hay Visibilidad Falta Documento", "n": 7}, {"mes": "2026-03", "detailType": "Nombre Comercial", "n": 1}, {"mes": "2026-03", "detailType": "Nombre Completo", "n": 24}, {"mes": "2026-03", "detailType": "OTP", "n": 2}, {"mes": "2026-03", "detailType": "Otro Link Pago", "n": 3}, {"mes": "2026-03", "detailType": "Otro Terminal", "n": 11}, {"mes": "2026-03", "detailType": "Otros", "n": 155}, {"mes": "2026-03", "detailType": "Personal", "n": 9}, {"mes": "2026-03", "detailType": "Problemas Etapas KYC", "n": 43}, {"mes": "2026-03", "detailType": "Problemas Inconsistencias", "n": 38}, {"mes": "2026-03", "detailType": "Problemas Para Iniciar Sesion", "n": 31}, {"mes": "2026-03", "detailType": "Razon Social", "n": 3}, {"mes": "2026-03", "detailType": "Reporte Credito OS", "n": 34}, {"mes": "2026-03", "detailType": "Reporte Credito RL", "n": 6}, {"mes": "2026-03", "detailType": "RFC", "n": 48}, {"mes": "2026-03", "detailType": "RFC Ya Existe", "n": 34}, {"mes": "2026-03", "detailType": "Rol", "n": 19}, {"mes": "2026-03", "detailType": "Se Solicitan Datos Incorrectos", "n": 1}, {"mes": "2026-03", "detailType": "SIM", "n": 2}, {"mes": "2026-03", "detailType": "Solicitud Aprobada No Genero Loan", "n": 2}, {"mes": "2026-03", "detailType": "Tasa Natural", "n": 1}, {"mes": "2026-03", "detailType": "Validación", "n": 17}, {"mes": "2026-03", "detailType": "Videoselfie", "n": 18}, {"mes": "2026-04", "detailType": "Accionista", "n": 10}, {"mes": "2026-04", "detailType": "Actualizar CSF", "n": 4}, {"mes": "2026-04", "detailType": "Actualizar Reporte", "n": 6}, {"mes": "2026-04", "detailType": "Agregar Nuevo Integrante", "n": 79}, {"mes": "2026-04", "detailType": "Ajuste De Tipo De Visita", "n": 8}, {"mes": "2026-04", "detailType": "Bateria", "n": 1}, {"mes": "2026-04", "detailType": "Biométricos requeridos", "n": 26}, {"mes": "2026-04", "detailType": "Carga De Datos", "n": 5}, {"mes": "2026-04", "detailType": "Carga De Documentos", "n": 49}, {"mes": "2026-04", "detailType": "Celular", "n": 6}, {"mes": "2026-04", "detailType": "Celular Ya Existe", "n": 3}, {"mes": "2026-04", "detailType": "CIEC", "n": 14}, {"mes": "2026-04", "detailType": "Cobro Movimiento No Reflejado", "n": 1}, {"mes": "2026-04", "detailType": "Comisiones", "n": 2}, {"mes": "2026-04", "detailType": "Contracargos", "n": 3}, {"mes": "2026-04", "detailType": "Contrato Y Pagare", "n": 36}, {"mes": "2026-04", "detailType": "Correo Ya Existe", "n": 17}, {"mes": "2026-04", "detailType": "Cuadro Accionario", "n": 15}, {"mes": "2026-04", "detailType": "CURP", "n": 21}, {"mes": "2026-04", "detailType": "Descarga Facturacion", "n": 10}, {"mes": "2026-04", "detailType": "Devoluciones", "n": 1}, {"mes": "2026-04", "detailType": "Dispersiones", "n": 10}, {"mes": "2026-04", "detailType": "Dispersión y Domiciliación", "n": 20}, {"mes": "2026-04", "detailType": "Empresarial", "n": 6}, {"mes": "2026-04", "detailType": "Envio de OTP", "n": 4}, {"mes": "2026-04", "detailType": "Equipo De Trabajo", "n": 5}, {"mes": "2026-04", "detailType": "Error Al Cambiar De Etapa", "n": 17}, {"mes": "2026-04", "detailType": "Error Al Dispersar", "n": 4}, {"mes": "2026-04", "detailType": "Error De Cobro Link Pago", "n": 5}, {"mes": "2026-04", "detailType": "Error De Cobro Terminal", "n": 12}, {"mes": "2026-04", "detailType": "Error Despues De Iniciar Sesion", "n": 32}, {"mes": "2026-04", "detailType": "Fallo De OTP Para Iniciar Sesion", "n": 5}, {"mes": "2026-04", "detailType": "Fecha Nacimiento", "n": 7}, {"mes": "2026-04", "detailType": "Incode", "n": 31}, {"mes": "2026-04", "detailType": "Lugar Nacimiento", "n": 2}, {"mes": "2026-04", "detailType": "Mas de 3 rechazos", "n": 14}, {"mes": "2026-04", "detailType": "No Aparece Oferta", "n": 21}, {"mes": "2026-04", "detailType": "No Hay Visibilidad Falta Documento", "n": 3}, {"mes": "2026-04", "detailType": "Nombre Comercial", "n": 3}, {"mes": "2026-04", "detailType": "Nombre Completo", "n": 27}, {"mes": "2026-04", "detailType": "OTP", "n": 3}, {"mes": "2026-04", "detailType": "Otro Link Pago", "n": 2}, {"mes": "2026-04", "detailType": "Otro Terminal", "n": 8}, {"mes": "2026-04", "detailType": "Otros", "n": 125}, {"mes": "2026-04", "detailType": "Personal", "n": 12}, {"mes": "2026-04", "detailType": "Problemas Etapas KYC", "n": 43}, {"mes": "2026-04", "detailType": "Problemas Inconsistencias", "n": 41}, {"mes": "2026-04", "detailType": "Problemas Para Iniciar Sesion", "n": 22}, {"mes": "2026-04", "detailType": "Razon Social", "n": 1}, {"mes": "2026-04", "detailType": "Reporte Credito OS", "n": 48}, {"mes": "2026-04", "detailType": "Reporte Credito PFAE", "n": 1}, {"mes": "2026-04", "detailType": "Reporte Credito RL", "n": 6}, {"mes": "2026-04", "detailType": "RFC", "n": 28}, {"mes": "2026-04", "detailType": "RFC Ya Existe", "n": 18}, {"mes": "2026-04", "detailType": "Rol", "n": 15}, {"mes": "2026-04", "detailType": "Se Solicitan Datos Incorrectos", "n": 4}, {"mes": "2026-04", "detailType": "Tasa Natural", "n": 10}, {"mes": "2026-04", "detailType": "Validación", "n": 22}, {"mes": "2026-04", "detailType": "Videoselfie", "n": 18}, {"mes": "2026-04", "detailType": "Vinculacion", "n": 1}, {"mes": "2026-05", "detailType": "Accionista", "n": 17}, {"mes": "2026-05", "detailType": "Actualizar CSF", "n": 4}, {"mes": "2026-05", "detailType": "Actualizar Reporte", "n": 7}, {"mes": "2026-05", "detailType": "Agregar Nuevo Integrante", "n": 92}, {"mes": "2026-05", "detailType": "Ajuste De Tipo De Visita", "n": 18}, {"mes": "2026-05", "detailType": "Bateria", "n": 2}, {"mes": "2026-05", "detailType": "Biométricos requeridos", "n": 21}, {"mes": "2026-05", "detailType": "Carga De Datos", "n": 1}, {"mes": "2026-05", "detailType": "Carga De Documentos", "n": 22}, {"mes": "2026-05", "detailType": "Celular", "n": 16}, {"mes": "2026-05", "detailType": "Celular Ya Existe", "n": 2}, {"mes": "2026-05", "detailType": "CIEC", "n": 12}, {"mes": "2026-05", "detailType": "Cobro Movimiento No Reflejado", "n": 1}, {"mes": "2026-05", "detailType": "Comisiones", "n": 1}, {"mes": "2026-05", "detailType": "Contracargos", "n": 1}, {"mes": "2026-05", "detailType": "Contrato Y Pagare", "n": 43}, {"mes": "2026-05", "detailType": "Correo Ya Existe", "n": 23}, {"mes": "2026-05", "detailType": "Cuadro Accionario", "n": 5}, {"mes": "2026-05", "detailType": "CURP", "n": 17}, {"mes": "2026-05", "detailType": "Descarga Facturacion", "n": 11}, {"mes": "2026-05", "detailType": "Devoluciones", "n": 2}, {"mes": "2026-05", "detailType": "Dispersiones", "n": 4}, {"mes": "2026-05", "detailType": "Dispersión y Domiciliación", "n": 11}, {"mes": "2026-05", "detailType": "Empresarial", "n": 1}, {"mes": "2026-05", "detailType": "Envio de OTP", "n": 7}, {"mes": "2026-05", "detailType": "Equipo De Trabajo", "n": 7}, {"mes": "2026-05", "detailType": "Error Al Cambiar De Etapa", "n": 20}, {"mes": "2026-05", "detailType": "Error Al Dispersar", "n": 4}, {"mes": "2026-05", "detailType": "Error De Cobro Link Pago", "n": 4}, {"mes": "2026-05", "detailType": "Error De Cobro Terminal", "n": 7}, {"mes": "2026-05", "detailType": "Error Despues De Iniciar Sesion", "n": 66}, {"mes": "2026-05", "detailType": "Facturacion", "n": 1}, {"mes": "2026-05", "detailType": "Fallo De OTP Para Iniciar Sesion", "n": 19}, {"mes": "2026-05", "detailType": "Fecha Nacimiento", "n": 9}, {"mes": "2026-05", "detailType": "Genero", "n": 1}, {"mes": "2026-05", "detailType": "Incode", "n": 33}, {"mes": "2026-05", "detailType": "Mas de 3 rechazos", "n": 23}, {"mes": "2026-05", "detailType": "No Aparece Oferta", "n": 32}, {"mes": "2026-05", "detailType": "No Hay Visibilidad Falta Documento", "n": 14}, {"mes": "2026-05", "detailType": "Nombre Completo", "n": 31}, {"mes": "2026-05", "detailType": "OTP", "n": 5}, {"mes": "2026-05", "detailType": "Otro Link Pago", "n": 3}, {"mes": "2026-05", "detailType": "Otro Terminal", "n": 11}, {"mes": "2026-05", "detailType": "Otros", "n": 115}, {"mes": "2026-05", "detailType": "Personal", "n": 7}, {"mes": "2026-05", "detailType": "Problemas Etapas KYC", "n": 32}, {"mes": "2026-05", "detailType": "Problemas Inconsistencias", "n": 40}, {"mes": "2026-05", "detailType": "Problemas Para Iniciar Sesion", "n": 34}, {"mes": "2026-05", "detailType": "Razon Social", "n": 4}, {"mes": "2026-05", "detailType": "Reporte Credito OS", "n": 45}, {"mes": "2026-05", "detailType": "Reporte Credito PR", "n": 2}, {"mes": "2026-05", "detailType": "Reporte Credito RL", "n": 11}, {"mes": "2026-05", "detailType": "RFC", "n": 52}, {"mes": "2026-05", "detailType": "RFC Ya Existe", "n": 23}, {"mes": "2026-05", "detailType": "Rol", "n": 13}, {"mes": "2026-05", "detailType": "Se Solicitan Datos Incorrectos", "n": 5}, {"mes": "2026-05", "detailType": "SIM", "n": 2}, {"mes": "2026-05", "detailType": "Solicitud Aprobada No Genero Loan", "n": 1}, {"mes": "2026-05", "detailType": "Tasa Natural", "n": 2}, {"mes": "2026-05", "detailType": "Terminal", "n": 4}, {"mes": "2026-05", "detailType": "Validación", "n": 23}, {"mes": "2026-05", "detailType": "Videoselfie", "n": 24}, {"mes": "2026-06", "detailType": "Accionista", "n": 10}, {"mes": "2026-06", "detailType": "Actualizar CSF", "n": 5}, {"mes": "2026-06", "detailType": "Actualizar Reporte", "n": 6}, {"mes": "2026-06", "detailType": "Agregar Nuevo Integrante", "n": 85}, {"mes": "2026-06", "detailType": "Ajuste De Tipo De Visita", "n": 30}, {"mes": "2026-06", "detailType": "Bateria", "n": 1}, {"mes": "2026-06", "detailType": "Biométricos requeridos", "n": 24}, {"mes": "2026-06", "detailType": "Carga De Datos", "n": 5}, {"mes": "2026-06", "detailType": "Carga De Documentos", "n": 17}, {"mes": "2026-06", "detailType": "Celular", "n": 3}, {"mes": "2026-06", "detailType": "Celular Ya Existe", "n": 6}, {"mes": "2026-06", "detailType": "CIEC", "n": 33}, {"mes": "2026-06", "detailType": "Cobro Movimiento No Reflejado", "n": 1}, {"mes": "2026-06", "detailType": "Comisiones", "n": 1}, {"mes": "2026-06", "detailType": "Contracargos", "n": 2}, {"mes": "2026-06", "detailType": "Contrato Y Pagare", "n": 60}, {"mes": "2026-06", "detailType": "Correo Ya Existe", "n": 30}, {"mes": "2026-06", "detailType": "Cuadro Accionario", "n": 18}, {"mes": "2026-06", "detailType": "CURP", "n": 20}, {"mes": "2026-06", "detailType": "Descarga Facturacion", "n": 9}, {"mes": "2026-06", "detailType": "Devoluciones", "n": 3}, {"mes": "2026-06", "detailType": "Dispersiones", "n": 3}, {"mes": "2026-06", "detailType": "Dispersión y Domiciliación", "n": 22}, {"mes": "2026-06", "detailType": "Empresarial", "n": 9}, {"mes": "2026-06", "detailType": "Equipo De Trabajo", "n": 4}, {"mes": "2026-06", "detailType": "Error Al Cambiar De Etapa", "n": 30}, {"mes": "2026-06", "detailType": "Error Al Dispersar", "n": 7}, {"mes": "2026-06", "detailType": "Error De Cobro Link Pago", "n": 12}, {"mes": "2026-06", "detailType": "Error De Cobro Terminal", "n": 20}, {"mes": "2026-06", "detailType": "Error Despues De Iniciar Sesion", "n": 48}, {"mes": "2026-06", "detailType": "Estados De Cuenta", "n": 1}, {"mes": "2026-06", "detailType": "Facturacion", "n": 1}, {"mes": "2026-06", "detailType": "Fallo De OTP Para Iniciar Sesion", "n": 12}, {"mes": "2026-06", "detailType": "Fecha Nacimiento", "n": 3}, {"mes": "2026-06", "detailType": "Incode", "n": 44}, {"mes": "2026-06", "detailType": "Lugar Nacimiento", "n": 1}, {"mes": "2026-06", "detailType": "Mas de 3 rechazos", "n": 19}, {"mes": "2026-06", "detailType": "No Aparece Oferta", "n": 48}, {"mes": "2026-06", "detailType": "No Hay Visibilidad Falta Documento", "n": 15}, {"mes": "2026-06", "detailType": "Nombre Comercial", "n": 1}, {"mes": "2026-06", "detailType": "Nombre Completo", "n": 29}, {"mes": "2026-06", "detailType": "OTP", "n": 7}, {"mes": "2026-06", "detailType": "Otro Link Pago", "n": 8}, {"mes": "2026-06", "detailType": "Otro Terminal", "n": 4}, {"mes": "2026-06", "detailType": "Otros", "n": 161}, {"mes": "2026-06", "detailType": "Personal", "n": 10}, {"mes": "2026-06", "detailType": "Problemas Etapas KYC", "n": 45}, {"mes": "2026-06", "detailType": "Problemas Inconsistencias", "n": 61}, {"mes": "2026-06", "detailType": "Problemas Para Iniciar Sesion", "n": 42}, {"mes": "2026-06", "detailType": "Razon Social", "n": 7}, {"mes": "2026-06", "detailType": "Reporte Credito OS", "n": 53}, {"mes": "2026-06", "detailType": "Reporte Credito RL", "n": 8}, {"mes": "2026-06", "detailType": "RFC", "n": 64}, {"mes": "2026-06", "detailType": "RFC Ya Existe", "n": 48}, {"mes": "2026-06", "detailType": "Rol", "n": 14}, {"mes": "2026-06", "detailType": "Se Solicitan Datos Incorrectos", "n": 7}, {"mes": "2026-06", "detailType": "Solicitud Aprobada No Genero Loan", "n": 1}, {"mes": "2026-06", "detailType": "Tasa Natural", "n": 1}, {"mes": "2026-06", "detailType": "Terminal", "n": 1}, {"mes": "2026-06", "detailType": "Validación", "n": 19}, {"mes": "2026-06", "detailType": "Videoselfie", "n": 30}, {"mes": "2026-06", "detailType": "Vinculacion", "n": 1}, {"mes": "2026-07", "detailType": "Accionista", "n": 15}, {"mes": "2026-07", "detailType": "Actualizar CSF", "n": 9}, {"mes": "2026-07", "detailType": "Actualizar Reporte", "n": 7}, {"mes": "2026-07", "detailType": "Agregar Nuevo Integrante", "n": 98}, {"mes": "2026-07", "detailType": "Ajuste De Tipo De Visita", "n": 66}, {"mes": "2026-07", "detailType": "Barra Negra Sin Datos", "n": 4}, {"mes": "2026-07", "detailType": "Biométricos requeridos", "n": 14}, {"mes": "2026-07", "detailType": "Carga De Datos", "n": 2}, {"mes": "2026-07", "detailType": "Carga De Documentos", "n": 8}, {"mes": "2026-07", "detailType": "Celular", "n": 8}, {"mes": "2026-07", "detailType": "Celular Ya Existe", "n": 1}, {"mes": "2026-07", "detailType": "CIEC", "n": 38}, {"mes": "2026-07", "detailType": "Comisiones", "n": 1}, {"mes": "2026-07", "detailType": "Contracargos", "n": 2}, {"mes": "2026-07", "detailType": "Contrato Y Pagare", "n": 46}, {"mes": "2026-07", "detailType": "Correo Ya Existe", "n": 31}, {"mes": "2026-07", "detailType": "Cuadro Accionario", "n": 27}, {"mes": "2026-07", "detailType": "CURP", "n": 32}, {"mes": "2026-07", "detailType": "Descarga Facturacion", "n": 13}, {"mes": "2026-07", "detailType": "Devoluciones", "n": 2}, {"mes": "2026-07", "detailType": "Dispersiones", "n": 5}, {"mes": "2026-07", "detailType": "Dispersión y Domiciliación", "n": 19}, {"mes": "2026-07", "detailType": "Empresarial", "n": 3}, {"mes": "2026-07", "detailType": "Envio de OTP", "n": 2}, {"mes": "2026-07", "detailType": "Equipo De Trabajo", "n": 6}, {"mes": "2026-07", "detailType": "Error Al Cambiar De Etapa", "n": 24}, {"mes": "2026-07", "detailType": "Error Al Dispersar", "n": 8}, {"mes": "2026-07", "detailType": "Error De Cobro Link Pago", "n": 5}, {"mes": "2026-07", "detailType": "Error De Cobro Terminal", "n": 18}, {"mes": "2026-07", "detailType": "Error Despues De Iniciar Sesion", "n": 57}, {"mes": "2026-07", "detailType": "Estados De Cuenta", "n": 1}, {"mes": "2026-07", "detailType": "Facturacion", "n": 1}, {"mes": "2026-07", "detailType": "Fallo De OTP Para Iniciar Sesion", "n": 21}, {"mes": "2026-07", "detailType": "Fecha Nacimiento", "n": 1}, {"mes": "2026-07", "detailType": "Incode", "n": 21}, {"mes": "2026-07", "detailType": "Mas de 3 rechazos", "n": 20}, {"mes": "2026-07", "detailType": "No Aparece Oferta", "n": 35}, {"mes": "2026-07", "detailType": "No Hay Visibilidad Falta Documento", "n": 7}, {"mes": "2026-07", "detailType": "No Me Permite Solicitar De Nuevo", "n": 8}, {"mes": "2026-07", "detailType": "No Se Puede Solicitar Despues 90 Dias", "n": 2}, {"mes": "2026-07", "detailType": "Nombre Completo", "n": 54}, {"mes": "2026-07", "detailType": "OTP", "n": 2}, {"mes": "2026-07", "detailType": "Otro Link Pago", "n": 2}, {"mes": "2026-07", "detailType": "Otro Terminal", "n": 5}, {"mes": "2026-07", "detailType": "Otros", "n": 168}, {"mes": "2026-07", "detailType": "Personal", "n": 4}, {"mes": "2026-07", "detailType": "Problemas Etapas KYC", "n": 48}, {"mes": "2026-07", "detailType": "Problemas Inconsistencias", "n": 62}, {"mes": "2026-07", "detailType": "Problemas Para Iniciar Sesion", "n": 45}, {"mes": "2026-07", "detailType": "Razon Social", "n": 3}, {"mes": "2026-07", "detailType": "Reporte Credito OS", "n": 43}, {"mes": "2026-07", "detailType": "Reporte Credito PFAE", "n": 2}, {"mes": "2026-07", "detailType": "Reporte Credito PR", "n": 1}, {"mes": "2026-07", "detailType": "Reporte Credito RL", "n": 6}, {"mes": "2026-07", "detailType": "RFC", "n": 63}, {"mes": "2026-07", "detailType": "RFC Ya Existe", "n": 59}, {"mes": "2026-07", "detailType": "Rol", "n": 9}, {"mes": "2026-07", "detailType": "Rol Persona Incorrecto", "n": 1}, {"mes": "2026-07", "detailType": "Se Solicitan Datos Incorrectos", "n": 2}, {"mes": "2026-07", "detailType": "Terminal", "n": 1}, {"mes": "2026-07", "detailType": "Validación", "n": 20}, {"mes": "2026-07", "detailType": "Videoselfie", "n": 14}, {"mes": "2026-07", "detailType": "Vinculacion", "n": 1}]};
+
+async function loadData() {
+  return EMBEDDED_DATA;
+}
+
+function fmtInt(n) { return n.toLocaleString('es-MX'); }
+
+const TEAMS = ['Ops Support', 'Tech Support', 'Otros'];
+let volumenChart, cancelChart, agentChart, cancelResChart, sectionChart, cargaChart, canalChart, clienteChart, detailTypeChart, comparativaChart;
+let detailGrid = null, slaGrid = null, cargaGrid = null;
+let activeAgentTab = 'Todos';
+let DATA = null;
+
+function currentMesKey() {
+  const now = new Date();
+  return now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+}
+
+function setupMonthFilter(months) {
+  const sel = document.getElementById('month-filter');
+  sel.innerHTML = '';
+  const optAll = document.createElement('option');
+  optAll.value = 'ALL';
+  optAll.textContent = 'Todos los meses';
+  sel.appendChild(optAll);
+  months.slice().reverse().forEach(m => {
+    const opt = document.createElement('option');
+    opt.value = m;
+    opt.textContent = mesLabel(m) + (m === currentMesKey() ? ' (parcial)' : '');
+    sel.appendChild(opt);
+  });
+  sel.value = 'ALL';
+  sel.addEventListener('change', () => {
+    console.log('[month-filter] change ->', sel.value);
+    renderAll(sel.value);
+  });
+  document.getElementById('filter-row').style.display = 'flex';
+}
+
+function renderAll(filter) {
+  console.log('[renderAll] called with filter =', filter);
+  const { months, byTeamMonth, byAgentMonth, byTeamMonthStatus, detailRows, slaRows, sectionRows, canalRows, clienteRows, detailTypeRows } = DATA;
+  const monthsSubset = filter === 'ALL' ? months : [filter];
+  console.log('[renderAll] monthsSubset =', monthsSubset);
+  const curKey = currentMesKey();
+  const labels = monthsSubset.map(m => mesLabel(m) + (m === curKey ? '*' : ''));
+  const single = monthsSubset.length === 1;
+
+  document.getElementById('subtitle').textContent = filter === 'ALL'
+    ? `${fmtInt(months.length)} meses · datos estáticos (foto fija del ${SNAPSHOT_DATE}) · este archivo no se actualiza solo`
+    : `Vista de ${mesLabel(filter)}${filter === curKey ? ' (mes parcial)' : ''} · datos en vivo · última actualización ${new Date().toLocaleString('es-MX')}`;
+
+  // ---- KPIs ----
+  const totalsByTeam = {};
+  let grandTotal = 0;
+  TEAMS.forEach(t => {
+    totalsByTeam[t] = monthsSubset.reduce((sum, m) => sum + ((byTeamMonth[t] || {})[m] || 0), 0);
+    grandTotal += totalsByTeam[t];
+  });
+  let totalCancel = 0, totalResolved = 0;
+  TEAMS.forEach(t => {
+    monthsSubset.forEach(m => {
+      const sm = (byTeamMonthStatus[t] || {})[m] || {};
+      totalCancel += sm['Cancel'] || 0;
+      totalResolved += sm['Resolved'] || 0;
+    });
+  });
+  const cancelRate = grandTotal ? (totalCancel / grandTotal * 100) : 0;
+
+  const rangeLabel = filter === 'ALL'
+    ? `${monthsSubset.length} meses (${mesLabel(monthsSubset[0])} – ${mesLabel(monthsSubset[monthsSubset.length-1])})`
+    : mesLabel(filter);
+
+  document.getElementById('kpi-row').innerHTML = `
+    <div class="kpi"><div class="label">Total tickets</div><div class="value">${fmtInt(grandTotal)}</div><div class="sub">${rangeLabel}</div></div>
+    <div class="kpi ops"><div class="label">Ops Support</div><div class="value">${fmtInt(totalsByTeam['Ops Support']||0)}</div><div class="sub">${grandTotal ? ((totalsByTeam['Ops Support']||0)/grandTotal*100).toFixed(1) : 0}% del total</div></div>
+    <div class="kpi tech"><div class="label">Tech Support</div><div class="value">${fmtInt(totalsByTeam['Tech Support']||0)}</div><div class="sub">${grandTotal ? ((totalsByTeam['Tech Support']||0)/grandTotal*100).toFixed(1) : 0}% del total</div></div>
+    <div class="kpi otros"><div class="label">Otros</div><div class="value">${fmtInt(totalsByTeam['Otros']||0)}</div><div class="sub">${grandTotal ? ((totalsByTeam['Otros']||0)/grandTotal*100).toFixed(1) : 0}% del total</div></div>
+    <div class="kpi"><div class="label">% Cancelado</div><div class="value">${cancelRate.toFixed(1)}%</div><div class="sub">${fmtInt(totalResolved)} resueltos</div></div>
+  `;
+
+  // ---- Comparativa vs mes anterior (solo aplica con un mes específico seleccionado) ----
+  const compCard = document.getElementById('card-comparativa');
+  if (single) {
+    const idx = months.indexOf(filter);
+    const prevMonth = idx > 0 ? months[idx - 1] : null;
+    if (prevMonth) {
+      compCard.style.display = 'block';
+      document.getElementById('title-comparativa').textContent =
+        `Comparativa: ${mesLabel(filter)}${filter === curKey ? ' (parcial)' : ''} vs ${mesLabel(prevMonth)}`;
+      const curStats = computeMonthStats(filter, byTeamMonth, byTeamMonthStatus, slaRows);
+      const prevStats = computeMonthStats(prevMonth, byTeamMonth, byTeamMonthStatus, slaRows);
+      renderComparativa(curStats, prevStats);
+      drawComparativaChart(curStats, prevStats, filter, prevMonth);
+    } else {
+      compCard.style.display = 'none';
+      if (comparativaChart) { comparativaChart.destroy(); comparativaChart = null; }
+    }
+  } else {
+    compCard.style.display = 'none';
+    if (comparativaChart) { comparativaChart.destroy(); comparativaChart = null; }
+  }
+
+  // ---- Chart 1: volumen por equipo ----
+  document.getElementById('title-volumen').textContent = single
+    ? `Volumen por equipo — ${mesLabel(filter)}`
+    : 'Volumen de tickets por mes y equipo';
+  if (volumenChart) volumenChart.destroy();
+  volumenChart = new Chart(document.getElementById('chart-volumen'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: TEAMS.map(t => ({
+        label: t,
+        data: monthsSubset.map(m => (byTeamMonth[t] || {})[m] || 0),
+        backgroundColor: TEAM_COLORS[t],
+        borderRadius: 3,
+      }))
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } },
+      plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } }
+    }
+  });
+
+  // ---- Chart 2: % cancelado por equipo ----
+  document.getElementById('title-cancel').textContent = single
+    ? `% Cancelado por equipo — ${mesLabel(filter)}`
+    : '% Cancelado por equipo';
+  if (cancelChart) cancelChart.destroy();
+  const cancelDataFn = t => monthsSubset.map(m => {
+    const sm = (byTeamMonthStatus[t] || {})[m] || {};
+    const total = (sm['Resolved']||0) + (sm['Cancel']||0) + (sm['Work in progress']||0);
+    return total ? +(((sm['Cancel']||0) / total) * 100).toFixed(1) : 0;
+  });
+  cancelChart = new Chart(document.getElementById('chart-cancel'), {
+    type: single ? 'bar' : 'line',
+    data: {
+      labels,
+      datasets: TEAMS.map(t => ({
+        label: t,
+        data: cancelDataFn(t),
+        borderColor: TEAM_COLORS[t],
+        backgroundColor: TEAM_COLORS[t],
+        tension: 0.25,
+        spanGaps: true,
+        borderRadius: single ? 3 : 0,
+      }))
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: { y: { beginAtZero: true, ticks: { callback: v => v + '%' } } },
+      plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } }
+    }
+  });
+
+  // ---- Chart 3: volumen por agente ----
+  document.getElementById('title-agentes').textContent = single
+    ? `Volumen por agente — ${mesLabel(filter)}`
+    : 'Volumen por agente (por mes)';
+  const agentNames = AGENT_ORDER.filter(a => byAgentMonth[a]);
+  drawAgentChart(activeAgentTab, agentNames, monthsSubset, labels, single, filter, byAgentMonth);
+
+  // ---- Chart: Tasa de Cancelación vs Resolución ----
+  document.getElementById('title-cancel-res').textContent = single
+    ? `Tasa de Cancelación vs Resolución — ${mesLabel(filter)}`
+    : 'Tasa de Cancelación vs Resolución';
+  const teamRateStats = TEAMS.map(t => {
+    let res = 0, can = 0, wip = 0;
+    monthsSubset.forEach(m => {
+      const sm = (byTeamMonthStatus[t] || {})[m] || {};
+      res += sm['Resolved'] || 0;
+      can += sm['Cancel'] || 0;
+      wip += sm['Work in progress'] || 0;
+    });
+    const tot = res + can + wip;
+    return { team: t, pctRes: tot ? res / tot * 100 : 0, pctCan: tot ? can / tot * 100 : 0, tot };
+  });
+  if (cancelResChart) cancelResChart.destroy();
+  cancelResChart = new Chart(document.getElementById('chart-cancel-res'), {
+    type: 'bar',
+    data: {
+      labels: teamRateStats.map(r => r.team),
+      datasets: [
+        { label: '% Resuelto', data: teamRateStats.map(r => +r.pctRes.toFixed(1)), backgroundColor: '#16a34a', borderRadius: 3 },
+        { label: '% Cancelado', data: teamRateStats.map(r => +r.pctCan.toFixed(1)), backgroundColor: '#dc2626', borderRadius: 3 },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: { y: { beginAtZero: true, max: 100, ticks: { callback: v => v + '%' } } },
+      plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } }
+    }
+  });
+
+  // ---- Chart: Desglose por Section Type ----
+  document.getElementById('title-section').textContent = single
+    ? `Desglose por Section Type — ${mesLabel(filter)}`
+    : 'Desglose por Section Type';
+  const filteredSection = sectionRows.filter(r => monthsSubset.includes(r.mes));
+  const sectionAgg = {};
+  filteredSection.forEach(r => { sectionAgg[r.sectionType] = (sectionAgg[r.sectionType] || 0) + r.n; });
+  const sectionList = Object.entries(sectionAgg).sort((a, b) => b[1] - a[1]).slice(0, 15);
+  if (sectionChart) sectionChart.destroy();
+  sectionChart = new Chart(document.getElementById('chart-section'), {
+    type: 'bar',
+    data: {
+      labels: sectionList.map(([k]) => k),
+      datasets: [{ label: 'Tickets', data: sectionList.map(([, v]) => v), backgroundColor: '#2563eb', borderRadius: 3 }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true, maintainAspectRatio: false,
+      scales: { x: { beginAtZero: true } },
+      plugins: { legend: { display: false } }
+    }
+  });
+
+  // ---- Chart: Desglose por Canal ----
+  document.getElementById('title-canal').textContent = single
+    ? `Desglose por Canal — ${mesLabel(filter)}`
+    : 'Desglose por Canal';
+  const filteredCanal = canalRows.filter(r => monthsSubset.includes(r.mes));
+  const canalAgg = {};
+  filteredCanal.forEach(r => { canalAgg[r.canal] = (canalAgg[r.canal] || 0) + r.n; });
+  const canalList = Object.entries(canalAgg).sort((a, b) => b[1] - a[1]);
+  if (canalChart) canalChart.destroy();
+  canalChart = new Chart(document.getElementById('chart-canal'), {
+    type: 'bar',
+    data: {
+      labels: canalList.map(([k]) => k),
+      datasets: [{ label: 'Tickets', data: canalList.map(([, v]) => v), backgroundColor: '#8b5cf6', borderRadius: 3 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: { y: { beginAtZero: true } },
+      plugins: { legend: { display: false } }
+    }
+  });
+
+  // ---- Chart: Desglose por Tipo de Cliente ----
+  document.getElementById('title-cliente').textContent = single
+    ? `Desglose por Tipo de Cliente — ${mesLabel(filter)}`
+    : 'Desglose por Tipo de Cliente';
+  const filteredCliente = clienteRows.filter(r => monthsSubset.includes(r.mes));
+  const clienteAgg = {};
+  filteredCliente.forEach(r => { clienteAgg[r.tipoCliente] = (clienteAgg[r.tipoCliente] || 0) + r.n; });
+  const clienteList = Object.entries(clienteAgg).sort((a, b) => b[1] - a[1]);
+  if (clienteChart) clienteChart.destroy();
+  clienteChart = new Chart(document.getElementById('chart-cliente'), {
+    type: 'bar',
+    data: {
+      labels: clienteList.map(([k]) => k),
+      datasets: [{ label: 'Tickets', data: clienteList.map(([, v]) => v), backgroundColor: '#ec4899', borderRadius: 3 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: { y: { beginAtZero: true } },
+      plugins: { legend: { display: false } }
+    }
+  });
+
+  // ---- Chart: Desglose por Detail Type ----
+  document.getElementById('title-detailtype').textContent = single
+    ? `Desglose por Detail Type — ${mesLabel(filter)}`
+    : 'Desglose por Detail Type';
+  const filteredDetailType = detailTypeRows.filter(r => monthsSubset.includes(r.mes));
+  const detailTypeAgg = {};
+  filteredDetailType.forEach(r => { detailTypeAgg[r.detailType] = (detailTypeAgg[r.detailType] || 0) + r.n; });
+  const detailTypeList = Object.entries(detailTypeAgg).sort((a, b) => b[1] - a[1]).slice(0, 15);
+  if (detailTypeChart) detailTypeChart.destroy();
+  detailTypeChart = new Chart(document.getElementById('chart-detailtype'), {
+    type: 'bar',
+    data: {
+      labels: detailTypeList.map(([k]) => k),
+      datasets: [{ label: 'Tickets', data: detailTypeList.map(([, v]) => v), backgroundColor: '#0ea5e9', borderRadius: 3 }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true, maintainAspectRatio: false,
+      scales: { x: { beginAtZero: true } },
+      plugins: { legend: { display: false } }
+    }
+  });
+
+  // ---- Chart + tabla: Carga y Desempeño por Agente ----
+  document.getElementById('title-carga').textContent = single
+    ? `Carga y Desempeño por Agente — ${mesLabel(filter)}`
+    : 'Carga y Desempeño por Agente';
+  const filteredDetailForCarga = detailRows.filter(r => monthsSubset.includes(r.mes));
+  const filteredSlaForCarga = slaRows.filter(r => monthsSubset.includes(r.mes));
+  const cargaAgg = {}; // agente -> {equipo, total, resolved, cancel, wip}
+  filteredDetailForCarga.forEach(r => {
+    if (!cargaAgg[r.agente]) cargaAgg[r.agente] = { equipo: r.equipo, total: 0, resolved: 0, cancel: 0, wip: 0 };
+    cargaAgg[r.agente].total += r.total;
+    cargaAgg[r.agente].resolved += r.resolved;
+    cargaAgg[r.agente].cancel += r.cancel;
+    cargaAgg[r.agente].wip += r.wip;
+  });
+  const slaAggForCarga = {}; // agente -> {resueltos, sumH}
+  filteredSlaForCarga.forEach(r => {
+    if (!slaAggForCarga[r.agente]) slaAggForCarga[r.agente] = { resueltos: 0, sumH: 0 };
+    slaAggForCarga[r.agente].resueltos += r.resueltos;
+    slaAggForCarga[r.agente].sumH += r.avgHoras * r.resueltos;
+  });
+  const cargaAgentes = AGENT_ORDER.filter(a => cargaAgg[a]);
+  const cargaList = cargaAgentes.map(a => {
+    const d = cargaAgg[a];
+    const sla = slaAggForCarga[a] || { resueltos: 0, sumH: 0 };
+    return {
+      agente: a, equipo: d.equipo, total: d.total, resolved: d.resolved, cancel: d.cancel, wip: d.wip,
+      pctCancel: d.total ? d.cancel / d.total * 100 : 0,
+      avgHoras: sla.resueltos ? sla.sumH / sla.resueltos : null,
+    };
+  });
+  if (cargaChart) cargaChart.destroy();
+  cargaChart = new Chart(document.getElementById('chart-carga'), {
+    data: {
+      labels: cargaList.map(r => r.agente),
+      datasets: [
+        {
+          type: 'bar', label: 'Tickets (carga)', data: cargaList.map(r => r.total),
+          backgroundColor: cargaList.map(r => TEAM_COLORS[r.equipo] || '#999'),
+          yAxisID: 'y', borderRadius: 3, order: 2,
+        },
+        {
+          type: 'line', label: 'Prom. resolución (h)', data: cargaList.map(r => r.avgHoras),
+          borderColor: '#111827', backgroundColor: '#111827', yAxisID: 'y1', tension: 0.25, order: 1,
+        },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: {
+        y: { beginAtZero: true, position: 'left', title: { display: true, text: 'Tickets' } },
+        y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'Horas prom.' } },
+      },
+      plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } }
+    }
+  });
+  const cargaData = cargaList.map(r => [
+    r.equipo, r.agente, r.total, r.resolved, r.cancel, r.wip,
+    r.pctCancel.toFixed(1) + '%',
+    r.avgHoras != null ? r.avgHoras.toFixed(1) : '—',
+  ]);
+  // subtotales por equipo
+  TEAMS.forEach(t => {
+    const rows = cargaList.filter(r => r.equipo === t);
+    if (!rows.length) return;
+    const total = rows.reduce((s, r) => s + r.total, 0);
+    const resolved = rows.reduce((s, r) => s + r.resolved, 0);
+    const cancel = rows.reduce((s, r) => s + r.cancel, 0);
+    const wip = rows.reduce((s, r) => s + r.wip, 0);
+    cargaData.push([t, `Total ${t}`, total, resolved, cancel, wip, total ? (cancel / total * 100).toFixed(1) + '%' : '0%', '—']);
+  });
+  if (!cargaGrid) {
+    cargaGrid = new gridjs.Grid({
+      columns: [
+        { name: 'Equipo', width: '130px', formatter: t => gridjs.html(`<span class="badge ${t === 'Ops Support' ? 'ops' : t === 'Tech Support' ? 'tech' : 'otros'}">${t}</span>`) },
+        { name: 'Agente' },
+        { name: 'Total (carga)' },
+        { name: 'Resolved' },
+        { name: 'Cancel' },
+        { name: 'WIP' },
+        { name: '% Cancelado' },
+        { name: 'Prom. resolución (h)' },
+      ],
+      data: cargaData,
+      search: true,
+      sort: true,
+      pagination: { limit: 12 },
+      style: { table: { 'font-family': 'Arial, sans-serif' } },
+    }).render(document.getElementById('grid-carga'));
+  } else {
+    cargaGrid.updateConfig({ data: cargaData }).forceRender();
+  }
+
+  // ---- Tabla detalle ----
+  document.getElementById('title-detalle').textContent = single
+    ? `Detalle de agentes — ${mesLabel(filter)}`
+    : 'Detalle mensual por agente';
+  const filteredRows = detailRows.filter(r => monthsSubset.includes(r.mes));
+  filteredRows.sort((a, b) => b.mes.localeCompare(a.mes) || a.equipo.localeCompare(b.equipo) || a.agente.localeCompare(b.agente));
+  console.log('[renderAll] detailRows filtrados:', filteredRows.length, 'de', detailRows.length);
+  const teamBadge = t => {
+    const cls = t === 'Ops Support' ? 'ops' : t === 'Tech Support' ? 'tech' : 'otros';
+    return gridjs.html(`<span class="badge ${cls}">${t}</span>`);
+  };
+  const detailData = filteredRows.map(r => [
+    mesLabel(r.mes) + (r.mes === curKey ? '*' : ''),
+    r.equipo, r.agente, r.resolved, r.cancel, r.wip, r.total,
+    r.total ? (r.cancel / r.total * 100).toFixed(1) + '%' : '0%'
+  ]);
+  if (!detailGrid) {
+    detailGrid = new gridjs.Grid({
+      columns: [
+        { name: 'Mes', width: '90px' },
+        { name: 'Equipo', width: '130px', formatter: teamBadge },
+        { name: 'Agente' },
+        { name: 'Resolved' },
+        { name: 'Cancel' },
+        { name: 'WIP' },
+        { name: 'Total' },
+        { name: '% Cancelado' },
+      ],
+      data: detailData,
+      search: true,
+      sort: true,
+      pagination: { limit: 12 },
+      style: { table: { 'font-family': 'Arial, sans-serif' } },
+    }).render(document.getElementById('grid-detalle'));
+  } else {
+    detailGrid.updateConfig({ data: detailData }).forceRender();
+  }
+
+  // ---- Tabla SLA / tiempo de resolución ----
+  document.getElementById('title-sla').textContent = single
+    ? `SLA — tiempo de resolución — ${mesLabel(filter)}`
+    : 'SLA — tiempo de resolución (apertura → cierre)';
+  const filteredSla = slaRows.filter(r => monthsSubset.includes(r.mes));
+  filteredSla.sort((a, b) => b.mes.localeCompare(a.mes) || a.equipo.localeCompare(b.equipo) || a.agente.localeCompare(b.agente));
+  console.log('[renderAll] slaRows filtrados:', filteredSla.length, 'de', slaRows.length);
+  const slaData = filteredSla.map(r => {
+    const pct24 = r.resueltos ? (r.h24 / r.resueltos * 100) : 0;
+    const pct48 = r.resueltos ? (r.h48 / r.resueltos * 100) : 0;
+    return [
+      mesLabel(r.mes) + (r.mes === curKey ? '*' : ''),
+      r.equipo, r.agente, r.resueltos,
+      r.resueltos ? r.avgHoras.toFixed(1) : '—',
+      pct24.toFixed(1) + '%',
+      pct48.toFixed(1) + '%',
+      (100 - pct48).toFixed(1) + '%',
+    ];
+  });
+  if (!slaGrid) {
+    slaGrid = new gridjs.Grid({
+      columns: [
+        { name: 'Mes', width: '90px' },
+        { name: 'Equipo', width: '130px', formatter: teamBadge },
+        { name: 'Agente' },
+        { name: 'Resueltos' },
+        { name: 'Prom. resolución (h)' },
+        { name: '% ≤ 24h' },
+        { name: '% ≤ 48h' },
+        { name: '% > 48h' },
+      ],
+      data: slaData,
+      search: true,
+      sort: true,
+      pagination: { limit: 12 },
+      style: { table: { 'font-family': 'Arial, sans-serif' } },
+    }).render(document.getElementById('grid-sla'));
+  } else {
+    slaGrid.updateConfig({ data: slaData }).forceRender();
+  }
+}
+
+function computeMonthStats(mes, byTeamMonth, byTeamMonthStatus, slaRows) {
+  const ops = (byTeamMonth['Ops Support'] || {})[mes] || 0;
+  const tech = (byTeamMonth['Tech Support'] || {})[mes] || 0;
+  const otros = (byTeamMonth['Otros'] || {})[mes] || 0;
+  const total = ops + tech + otros;
+  let cancel = 0, resolved = 0;
+  TEAMS.forEach(t => {
+    const sm = (byTeamMonthStatus[t] || {})[mes] || {};
+    cancel += sm['Cancel'] || 0;
+    resolved += sm['Resolved'] || 0;
+  });
+  const cancelRate = total ? (cancel / total * 100) : 0;
+  const slaForMonth = slaRows.filter(r => r.mes === mes);
+  const sumResueltos = slaForMonth.reduce((s, r) => s + r.resueltos, 0);
+  const sumH = slaForMonth.reduce((s, r) => s + r.avgHoras * r.resueltos, 0);
+  const avgHoras = sumResueltos ? sumH / sumResueltos : null;
+  return { total, ops, tech, otros, cancelRate, avgHoras, resolved };
+}
+
+function renderComparativa(cur, prev) {
+  const metrics = [
+    { key: 'total', label: 'Total Tickets', fmt: 'int', good: null },
+    { key: 'ops', label: 'Ops Support', fmt: 'int', good: null },
+    { key: 'tech', label: 'Tech Support', fmt: 'int', good: null },
+    { key: 'otros', label: 'Otros', fmt: 'int', good: null },
+    { key: 'cancelRate', label: '% Cancelado', fmt: 'pct', good: 'down' },
+    { key: 'avgHoras', label: 'Prom. Resolución (h)', fmt: 'dec', good: 'down' },
+  ];
+  const fmtVal = (v, fmt) => {
+    if (v == null) return '—';
+    if (fmt === 'int') return fmtInt(v);
+    if (fmt === 'pct') return v.toFixed(1) + '%';
+    if (fmt === 'dec') return v.toFixed(1);
+    return v;
+  };
+  const html = metrics.map(m => {
+    const curVal = cur[m.key], prevVal = prev[m.key];
+    let deltaHtml = '';
+    if (curVal == null || prevVal == null) {
+      deltaHtml = `<div class="delta flat">sin datos previos</div>`;
+    } else {
+      const delta = curVal - prevVal;
+      const pctChange = prevVal !== 0 ? (delta / Math.abs(prevVal) * 100) : (curVal !== 0 ? null : 0);
+      const arrow = delta > 0 ? '▲' : delta < 0 ? '▼' : '＝';
+      let cls = 'flat';
+      if (delta !== 0 && m.good) {
+        const isGood = (m.good === 'down' && delta < 0) || (m.good === 'up' && delta > 0);
+        cls = (delta > 0 ? 'up-' : 'down-') + (isGood ? 'good' : 'bad');
+      }
+      const pctTxt = pctChange == null ? '' : ` (${pctChange > 0 ? '+' : ''}${pctChange.toFixed(1)}%)`;
+      deltaHtml = `<div class="delta ${cls}">${arrow} ${fmtVal(Math.abs(delta), m.fmt)}${pctTxt}</div>`;
+    }
+    return `
+      <div class="comp-kpi">
+        <div class="label">${m.label}</div>
+        <div class="values">
+          <span class="value">${fmtVal(curVal, m.fmt)}</span>
+          <span class="prev">vs ${fmtVal(prevVal, m.fmt)}</span>
+        </div>
+        ${deltaHtml}
+      </div>`;
+  }).join('');
+  document.getElementById('comp-kpi-row').innerHTML = html;
+}
+
+function drawComparativaChart(cur, prev, filter, prevMonth) {
+  const categories = ['Total', 'Ops Support', 'Tech Support', 'Otros'];
+  const curVals = [cur.total, cur.ops, cur.tech, cur.otros];
+  const prevVals = [prev.total, prev.ops, prev.tech, prev.otros];
+  if (comparativaChart) comparativaChart.destroy();
+  comparativaChart = new Chart(document.getElementById('chart-comparativa'), {
+    type: 'bar',
+    data: {
+      labels: categories,
+      datasets: [
+        { label: mesLabel(filter), data: curVals, backgroundColor: '#2563eb', borderRadius: 3 },
+        { label: mesLabel(prevMonth), data: prevVals, backgroundColor: '#6b7280', borderRadius: 3 },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: { y: { beginAtZero: true } },
+      plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } }
+    }
+  });
+}
+
+function drawAgentChart(filterTeam, agentNames, monthsSubset, labels, single, filter, byAgentMonth) {
+  const names = agentNames.filter(a => {
+    if (filterTeam === 'Todos') return true;
+    const team = a === 'Otros' ? 'Otros' : (TEAM_MAP[Object.keys(TEAM_MAP).find(k => TEAM_MAP[k].name === a)] || {}).team;
+    return team === filterTeam;
+  });
+  const teamOf = name => name === 'Otros' ? 'Otros' : (TEAM_MAP[Object.keys(TEAM_MAP).find(k => TEAM_MAP[k].name === name)] || {}).team;
+
+  if (agentChart) agentChart.destroy();
+
+  if (single) {
+    // one bar per agent for the selected month
+    agentChart = new Chart(document.getElementById('chart-agentes'), {
+      type: 'bar',
+      data: {
+        labels: names,
+        datasets: [{
+          label: mesLabel(filter),
+          data: names.map(name => (byAgentMonth[name] || {})[filter] || 0),
+          backgroundColor: names.map(name => TEAM_COLORS[teamOf(name)] || '#999'),
+          borderRadius: 3,
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        scales: { y: { beginAtZero: true } },
+        plugins: { legend: { display: false } }
+      }
+    });
+  } else {
+    const datasets = names.map(name => ({
+      label: name,
+      data: monthsSubset.map(m => (byAgentMonth[name] || {})[m] || 0),
+      borderColor: TEAM_COLORS[teamOf(name)] || '#999',
+      backgroundColor: TEAM_COLORS[teamOf(name)] || '#999',
+      tension: 0.25,
+    }));
+    agentChart = new Chart(document.getElementById('chart-agentes'), {
+      type: 'line',
+      data: { labels, datasets },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        scales: { y: { beginAtZero: true } },
+        plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } }
+      }
+    });
+  }
+}
+
+function setupAgentTabs() {
+  const tabsEl = document.getElementById('agent-tabs');
+  tabsEl.innerHTML = '';
+  ['Todos', 'Ops Support', 'Tech Support', 'Otros'].forEach((t, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'tab-btn' + (i === 0 ? ' active' : '');
+    btn.textContent = t;
+    btn.onclick = () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      activeAgentTab = t;
+      renderAll(document.getElementById('month-filter').value);
+    };
+    tabsEl.appendChild(btn);
+  });
+}
+
+(async function init() {
+  try {
+    DATA = await loadData();
+    setupMonthFilter(DATA.months);
+    setupAgentTabs();
+    renderAll('ALL');
+    document.getElementById('status-msg').style.display = 'none';
+    document.getElementById('dashboard').style.display = 'block';
+  } catch (e) {
+    console.error(e);
+    document.getElementById('status-msg').textContent = 'No se pudo cargar la información de Notion. Intenta recargar el dashboard.';
+  }
+})();
+</script>
+</body>
+</html>
